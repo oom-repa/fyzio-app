@@ -8,7 +8,10 @@ export default function SignInPage() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
-  async function submit(form: FormData) {
+  // onSubmit místo `action`: React po akci formulář vyprázdní a po špatném hesle by zmizel i e-mail.
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
     setPending(true);
     setError("");
     try {
@@ -18,15 +21,15 @@ export default function SignInPage() {
         password: String(form.get("password")),
       });
       if (error) throw error;
-      window.location.href = "/admin";
+      window.location.replace("/admin");
     } catch {
-      setError("Nesprávný e-mail nebo heslo.");
+      setError("Špatný e-mail nebo heslo");
       setPending(false);
     }
   }
 
   return (
-    <form action={submit} className="mx-auto flex max-w-sm flex-col gap-4 px-5 py-20">
+    <form onSubmit={submit} className="mx-auto flex max-w-sm flex-col gap-4 px-5 py-20">
       <p className="eyebrow">Administrace</p>
       <h1 className="font-serif text-3xl tracking-tight">Přihlášení</h1>
       <div>
