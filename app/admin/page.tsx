@@ -1,0 +1,230 @@
+import type { Metadata } from "next";
+import { and, desc, eq, type SQL } from "drizzle-orm";
+import { SignOutButton } from "@/components/sign-out-button";
+import { requireUser } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { formatPercent, summarize } from "@/lib/metrics";
+import { PHYSIOS, PRODUCTS, STATUSES, STATUS_IDS, URGENCIES, type Status } from "@/lib/products";
+import { leads, type Lead } from "@/lib/schema";
+import { updateLead } from "./actions";
+
+export const metadata: Metadata = { title: "Administrace – Fyzio hned" };
+
+type Filters = { stav?: string; kanal?: string };
+
+export default async function AdminPage({ searchParams }: { searchParams: Promise<Filters> }) {
+  const user = await requireUser();
+  const { stav, kanal } = await searchParams;
+
+  const all = await db().select().from(leads).orderBy(desc(leads.createdAt));
+  const stats = summarize(all);
+
+  const where: SQL[] = [];
+  if (stav && STATUS_IDS.includes(stav as Status)) where.push(eq(leads.status, stav as Status));
+  if (kanal) where.push(eq(leads.channel, kanal));
+  const shown = where.length
+    ? await db().select().from(leads).where(and(...where)).orderBy(desc(leads.createdAt))
+    : all;
+
+  return (
+    <div className="mx-auto max-w-5xl px-5 py-10">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <div>
+          <p className="eyebrow">Administrace</p>
+          <h1 className="mt-2 font-serif text-3xl tracking-tight">Objednávky</h1>
+        </div>
+        <div className="flex gap-4 text-sm text-muted">
+          <span>{user.email}</span>
+          <SignOutButton />
+        </div>
+      </div>
+
+      <section className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Leadů celkem" value={String(stats.total)} />
+        <Stat label="Konverze (proběhlo)" value={formatPercent(stats.conversion)} hint={`${stats.done} z ${stats.total}`} />
+        <Stat
+          label="Prům. spokojenost"
+          value={stats.avgSatisfaction == null ? "–" : `${stats.avgSatisfaction.toFixed(1)} / 10`}
+        />
+        <Stat
+          label="Konverze do balíčku"
+          value={formatPercent(stats.packageConversion)}
+          hint={`${stats.packageBought} z ${stats.done} proběhlých`}
+        />
+      </section>
+
+      <section className="card mt-4 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-muted">
+            <tr className="border-b border-line">
+              <th className="px-4 py-3 font-medium">Kanál</th>
+              <th className="px-4 py-3 text-right font-medium">Leadů</th>
+              <th className="px-4 py-3 text-right font-medium">Proběhlo</th>
+              <th className="px-4 py-3 text-right font-medium">Konverze</th>
+            </tr>
+          </thead>
+          <tbody>
+            {stats.channels.map((c) => (
+              <tr key={c.channel} className="border-b border-line last:border-0">
+                <td className="px-4 py-2.5">
+                  <a href={`/admin?kanal=${encodeURIComponent(c.channel)}`} className="font-medium hover:text-accent">
+                    {c.channel}
+                  </a>
+                </td>
+                <td className="px-4 py-2.5 text-right">{c.total}</td>
+                <td className="px-4 py-2.5 text-right">{c.done}</td>
+                <td className="px-4 py-2.5 text-right">{formatPercent(c.total ? c.done / c.total : null)}</td>
+              </tr>
+            ))}
+            {stats.channels.length === 0 && (
+              <tr>
+                <td colSpan={4} className="px-4 py-6 text-center text-muted">
+                  Zatím žádné objednávky.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </section>
+
+      <form className="mt-10 flex flex-wrap items-end gap-3">
+        <div>
+          <label htmlFor="stav" className="label">
+            Stav
+          </label>
+          <select id="stav" name="stav" defaultValue={stav ?? ""} className="input py-2">
+            <option value="">Všechny</option>
+            {STATUS_IDS.map((s) => (
+              <option key={s} value={s}>
+                {STATUSES[s]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="kanal" className="label">
+            Kanál
+          </label>
+          <select id="kanal" name="kanal" defaultValue={kanal ?? ""} className="input py-2">
+            <option value="">Všechny</option>
+            {stats.channels.map((c) => (
+              <option key={c.channel}>{c.channel}</option>
+            ))}
+          </select>
+        </div>
+        <button className="btn">Filtrovat</button>
+        {(stav || kanal) && (
+          <a href="/admin" className="py-2 text-sm text-muted hover:text-ink">
+            Zrušit filtr
+          </a>
+        )}
+      </form>
+
+      <p className="mt-4 text-sm text-muted">Zobrazeno: {shown.length}</p>
+      <ul className="mt-3 space-y-4">
+        {shown.map((lead) => (
+          <LeadCard key={lead.id} lead={lead} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="card p-4">
+      <p className="text-xs text-muted">{label}</p>
+      <p className="mt-1 text-2xl font-semibold tracking-tight">{value}</p>
+      {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
+    </div>
+  );
+}
+
+function LeadCard({ lead }: { lead: Lead }) {
+  const bought = lead.boughtPackage == null ? "" : lead.boughtPackage ? "ano" : "ne";
+
+  return (
+    <li className="card p-5" data-lead={lead.email}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="font-semibold">{lead.name}</h2>
+          <p className="text-sm text-muted">
+            {PRODUCTS[lead.product].name} · {lead.createdAt.toLocaleString("cs-CZ", { timeZone: "Europe/Prague" })}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs">
+          <span className="rounded-full bg-soft px-3 py-1 font-medium">kanál: {lead.channel}</span>
+          <span className="rounded-full bg-ink px-3 py-1 font-medium text-white">{STATUSES[lead.status]}</span>
+        </div>
+      </div>
+
+      <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+        <Info label="E-mail" value={<a href={`mailto:${lead.email}`}>{lead.email}</a>} />
+        <Info label="Telefon" value={<a href={`tel:${lead.phone}`}>{lead.phone}</a>} />
+        <Info label="Akutnost" value={URGENCIES[lead.urgency]} />
+        <Info label="Jak dlouho" value={lead.durationOfIssue} />
+        <Info label="Oblast" value={lead.locationArea} />
+        <Info label="Termíny" value={lead.preferredTimes} />
+        <Info label="Co bolí" value={lead.problemDescription} wide />
+      </dl>
+
+      <form action={updateLead} className="mt-5 grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-5">
+        <input type="hidden" name="id" value={lead.id} />
+        <div>
+          <label className="label text-xs">Stav</label>
+          <select name="status" defaultValue={lead.status} className="input py-2 text-sm">
+            {STATUS_IDS.map((s) => (
+              <option key={s} value={s}>
+                {STATUSES[s]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label text-xs">Fyzioterapeut/ka</label>
+          <select name="assignedPhysio" defaultValue={lead.assignedPhysio ?? ""} className="input py-2 text-sm">
+            <option value="">Nepřiřazeno</option>
+            {PHYSIOS.map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label text-xs">Spokojenost (1–10)</label>
+          <input
+            name="satisfaction"
+            type="number"
+            min={1}
+            max={10}
+            defaultValue={lead.satisfaction ?? ""}
+            className="input py-2 text-sm"
+          />
+        </div>
+        <div>
+          <label className="label text-xs">Koupil balíček?</label>
+          <select name="boughtPackage" defaultValue={bought} className="input py-2 text-sm">
+            <option value="">Nevyplněno</option>
+            <option value="ano">Ano</option>
+            <option value="ne">Ne</option>
+          </select>
+        </div>
+        <div className="flex items-end">
+          <button className="btn-primary w-full py-2.5">Uložit</button>
+        </div>
+        <div className="sm:col-span-2 lg:col-span-5">
+          <label className="label text-xs">Interní poznámka</label>
+          <textarea name="notes" rows={2} defaultValue={lead.notes ?? ""} className="input text-sm" />
+        </div>
+      </form>
+    </li>
+  );
+}
+
+function Info({ label, value, wide }: { label: string; value: React.ReactNode; wide?: boolean }) {
+  return (
+    <div className={wide ? "sm:col-span-2" : undefined}>
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="whitespace-pre-line">{value}</dd>
+    </div>
+  );
+}

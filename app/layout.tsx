@@ -1,0 +1,36 @@
+import type { Metadata, Viewport } from "next";
+import Link from "next/link";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "Fyzio hned – termín u fyzioterapeuta tento týden",
+  description: "Rychlý termín u nezávislého fyzioterapeuta. Bolest zad, krku, kloubů – sezení ještě tento týden.",
+};
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="cs">
+      <body className="flex min-h-screen flex-col">
+        <header className="border-b border-line bg-paper/90 backdrop-blur">
+          <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
+            <Link href="/" className="font-serif text-xl tracking-tight">
+              Fyzio <span className="text-accent">hned</span>
+            </Link>
+            <Link href="/objednat" className="text-sm font-medium hover:text-accent">
+              Objednat sezení
+            </Link>
+          </div>
+        </header>
+        <main className="flex-1">{children}</main>
+        <footer className="border-t border-line">
+          <div className="mx-auto flex max-w-5xl flex-wrap justify-between gap-2 px-5 py-6 text-sm text-muted">
+            <span>© {new Date().getFullYear()} Fyzio hned</span>
+            <span>Fyzioterapie bez čekání</span>
+          </div>
+        </footer>
+      </body>
+    </html>
+  );
+}
