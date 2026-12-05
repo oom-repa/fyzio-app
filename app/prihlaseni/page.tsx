@@ -11,15 +11,17 @@ export default function SignInPage() {
   async function submit(form: FormData) {
     setPending(true);
     setError("");
-    const { error } = await authClient.signIn.email({
-      email: String(form.get("email")),
-      password: String(form.get("password")),
-    });
-    if (error) {
+    try {
+      // @neon/auth při špatném hesle výjimku vyhazuje, jindy ji vrací v `error`.
+      const { error } = await authClient.signIn.email({
+        email: String(form.get("email")),
+        password: String(form.get("password")),
+      });
+      if (error) throw error;
+      window.location.href = "/admin";
+    } catch {
       setError("Nesprávný e-mail nebo heslo.");
       setPending(false);
-    } else {
-      window.location.href = "/admin";
     }
   }
 
