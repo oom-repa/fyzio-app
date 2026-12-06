@@ -20,6 +20,8 @@ Prototyp pro pilot: web, kde si lidé v bolesti rychle objednají sezení u nez�
 - `seed.sql` – tři fiktivní objednávky
 - `tests/` – `node --test`
 
+Vyzkoušení: na přihlašovací stránce jméno `demo` a heslo `demo` – server je přeloží na demo účet `demo@fyzio-app-demo.cz` s fiktivními daty (`lib/demo-account.ts`), jeho heslo je v env `DEMO_PASSWORD`.
+
 ## Spuštění
 
 ```bash

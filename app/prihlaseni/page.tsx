@@ -16,6 +16,7 @@ export default function SignInPage() {
     setError("");
     try {
       // @neon/auth při špatném hesle výjimku vyhazuje, jindy ji vrací v `error`.
+      // „demo“ / „demo“ přeloží na demo účet server (lib/demo-account.ts).
       const { error } = await authClient.signIn.email({
         email: String(form.get("email")),
         password: String(form.get("password")),
@@ -36,7 +37,7 @@ export default function SignInPage() {
         <label htmlFor="email" className="label">
           E-mail
         </label>
-        <input id="email" name="email" type="email" required autoComplete="username" className="input" />
+        <input id="email" name="email" type="text" inputMode="email" autoCapitalize="none" required autoComplete="username" className="input" />
       </div>
       <div>
         <label htmlFor="password" className="label">
@@ -44,6 +45,7 @@ export default function SignInPage() {
         </label>
         <input id="password" name="password" type="password" required autoComplete="current-password" className="input" />
       </div>
+      <p className="text-sm text-muted">Vyzkoušení: jméno demo, heslo demo</p>
       {error && <p className="text-sm text-red-700">{error}</p>}
       <button disabled={pending} className="btn-primary">
         {pending ? "Přihlašuji…" : "Přihlásit"}
