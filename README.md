@@ -1,8 +1,53 @@
 # Fyzio hned
 
-Prototyp pro pilot: web, kde si lidé v bolesti rychle objednají sezení u nezávislého fyzioterapeuta, a administrace, která ukazuje, ze kterého kanálu objednávky přicházejí. Terapie, platba i komunikace probíhají mimo appku. Zadání: [Trello karta](https://trello.com/c/Lw6au9U2). Stejný základ jako [Architipy](https://github.com/oom-repa/architipy).
+Prototyp pro pilot: web, kde si lidé v bolesti rychle objednají sezení u nezávislého fyzioterapeuta, a administrace, která ukazuje, ze kterého kanálu objednávky přicházejí. Terapie, platba i komunikace probíhají mimo appku. Stejný základ jako [Architipy](https://github.com/oom-repa/architipy).
 
 **Stack:** Next.js 16 (App Router) + TypeScript + Tailwind, Neon Postgres + Drizzle (jen query builder), Neon Auth (jen admin, registrace vypnutá). Hosting Vercel (`fra1`), `Dockerfile` jako záložní cesta.
+
+## Kontext
+
+Co appka řeší a proč. Tahle sekce je zadání pro vývojáře a coding agenty; zbytek README popisuje, co je hotové a jak to spustit.
+
+### Problém
+Fyzioterapeutů je nedostatek: na klinice nebo v nemocnici je termín za měsíc a lidé v bolesti hledají pomoc hned. Fyzioterapeuti jsou přitom špatně placení a řada z nich by šla na sebe, ale bojí se, že nebudou mít klienty.
+
+### Pro koho
+Klienti: samoplátci v bolesti. Nabídka: nezávislí fyzioterapeuti, v pilotu jeden až dva.
+
+### Co má appka dělat
+- Úvodní stránka s důrazem na rychlý termín (tento týden, ne za měsíc), oba produkty s cenami, zachycení kanálu z adresy do cookie.
+- Dva produkty v konfiguraci: jedno sezení a balíček pěti sezení jako pokračování.
+- Objednávka: produkt, jméno, e-mail, telefon, co bolí, jak dlouho potíže trvají, akutnost (akutní, chronické, prevence), oblast, preferované časy.
+- Potvrzení: ozve se fyzioterapeut a domluví termín i místo.
+- Administrace: souhrn (objednávky celkem, podle kanálu, podíl proběhlých, spokojenost, podíl s balíčkem), seznam s filtry, u objednávky změna stavu, přiřazení fyzioterapeuta, poznámka, spokojenost a „koupil balíček“.
+- Záměrně skoro stejná appka jako Architipy: stejná architektura a rozsah, jiný obor.
+
+### Co záměrně není v rozsahu
+- Platby, e-maily, účty pro klienty i fyzioterapeuty, automatické párování, chat, kalendář a rezervační sloty, recenze, AI, analytické knihovny.
+
+### Hotovo, když
+1. Návštěvník přijde přes `/?ref=fb`, vyplní objednávku a vidí potvrzení; objednávka je v administraci s kanálem `fb`.
+2. Admin změní stav, přiřadí fyzioterapeuta, doplní spokojenost a „koupil balíček“.
+3. Metriky ukazují rozpad podle kanálu a konverze. Vše česky, na mobilu, nikde platba ani e-mail.
+
+### Kde je potenciál a co má prototyp ověřit
+- Ověřit: zaplatí klienti za rychlý termín? Co stojí získání klienta? Jsou fyzioterapeuti ochotní za přivedené klienty platit?
+- Slabé místo modelu: dobří fyzioterapeuti mají plno a o klienty nestojí. Za klienty zaplatí jen noví, mobilní nebo ti, kdo berou akutní termíny.
+- Doporučený začátek je úzká nika: akutní termín do 48 hodin a fyzioterapie domů, s ručně vybranou skupinou terapeutů v jednom městě.
+- Postup po fázích: nejdřív ruční pilot bez kódu, pak test kanálu a obcházení, až potom tenká appka. Nejdřív ověřit model na Architipy.
+- Alternativní směr z analýz: nástroj pro fyzioterapeuty (domácí cvičební plány, připomínky), ne tržiště.
+
+### Rizika a hranice
+- Obcházení platformy: opakované návštěvy si klient s terapeutem domluví napřímo, takže platit musí strana nabídky.
+- Popis potíží je zdravotní údaj.
+- Jakmile by appka radila s léčbou, jde o regulovanou oblast. Appka jen předává objednávku.
+- Terapie, platba i komunikace probíhají mimo appku.
+
+### Zásady pro prototyp
+- Řeší se hlavní průchod, ne okrajové stavy. Appka má vypadat jako hotový produkt, uvnitř zůstat jednoduchá.
+- Nemusí být v produkční kvalitě, ale musí jít snadno hlásit a rychle opravovat chyby.
+- Rozhoduje, jestli prototyp ukáže podnikatelský potenciál nápadu.
+- Repo je veřejné: žádná tajemství, v seedu jen vymyšlená data.
 
 ## Jak to funguje
 
