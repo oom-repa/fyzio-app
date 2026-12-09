@@ -3,9 +3,10 @@ import { and, desc, eq, type SQL } from "drizzle-orm";
 import { SignOutButton } from "@/components/sign-out-button";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { FEEDBACK_KINDS, RATING_LABELS, ratingEmoji } from "@/lib/feedback-format";
 import { formatPercent, summarize } from "@/lib/metrics";
 import { PHYSIOS, PRODUCTS, STATUSES, STATUS_IDS, URGENCIES, type Status } from "@/lib/products";
-import { leads, type Lead } from "@/lib/schema";
+import { feedback, leads, type Feedback, type Lead } from "@/lib/schema";
 import { updateLead } from "./actions";
 
 export const metadata: Metadata = { title: "Administrace – Fyzio hned" };
@@ -25,6 +26,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const shown = where.length
     ? await db().select().from(leads).where(and(...where)).orderBy(desc(leads.createdAt))
     : all;
+
+  // Odpovědi na otázku o rychlosti a ceně (po odeslání objednávky) podle objednávky.
+  const answers = await db().select().from(feedback).where(eq(feedback.kind, "otazka")).orderBy(desc(feedback.createdAt));
+  const answerByLead = new Map<string, Feedback>();
+  for (const a of answers) if (a.leadId && !answerByLead.has(a.leadId)) answerByLead.set(a.leadId, a);
+  const thumbsUp = answers.filter((a) => a.rating === "nahoru").length;
+  const thumbsDown = answers.filter((a) => a.rating === "dolu").length;
+  const recentFeedback = await db().select().from(feedback).orderBy(desc(feedback.createdAt)).limit(20);
 
   return (
     <div className="mx-auto max-w-5xl px-5 py-10">
@@ -52,6 +61,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           hint={`${stats.packageBought} z ${stats.done} proběhlých`}
         />
       </section>
+
+      <p className="mt-3 text-sm text-muted">
+        Termín do 48 h – odpovědi po objednávce: {answers.length} ({thumbsUp}× 👍 připlatil/a by, {thumbsDown}× 👎
+        nepřiplatil/a by)
+      </p>
 
       <section className="card mt-4 overflow-x-auto">
         <table className="w-full text-sm">
@@ -123,9 +137,38 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <p className="mt-4 text-sm text-muted">Zobrazeno: {shown.length}</p>
       <ul className="mt-3 space-y-4">
         {shown.map((lead) => (
-          <LeadCard key={lead.id} lead={lead} />
+          <LeadCard key={lead.id} lead={lead} answer={answerByLead.get(lead.id)} />
         ))}
       </ul>
+
+      <section className="mt-12">
+        <h2 className="font-serif text-2xl tracking-tight">Zpětná vazba</h2>
+        <p className="mt-1 text-sm text-muted">
+          Posledních 20 zpráv z tlačítka „Zpětná vazba“ a z otázky po odeslání objednávky.
+        </p>
+        <ul className="mt-4 space-y-2">
+          {recentFeedback.map((f) => (
+            <li key={f.id} className="card p-4 text-sm">
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+                <span className="font-medium text-ink">{FEEDBACK_KINDS[f.kind] ?? f.kind}</span>
+                {f.rating && <span>{ratingEmoji(f.rating)}</span>}
+                <span>kanál: {f.channel ?? "–"}</span>
+                {f.role && <span>role: {f.role}</span>}
+                {f.od && <span>od: {f.od}</span>}
+                {f.who && <span>kdo: {f.who}</span>}
+                <span>{f.createdAt.toLocaleString("cs-CZ", { timeZone: "Europe/Prague" })}</span>
+                {f.githubIssueUrl && (
+                  <a href={f.githubIssueUrl} className="hover:text-accent">
+                    issue
+                  </a>
+                )}
+              </div>
+              {f.message && <p className="mt-1 whitespace-pre-line">{f.message}</p>}
+            </li>
+          ))}
+          {recentFeedback.length === 0 && <li className="text-sm text-muted">Zatím žádná zpětná vazba.</li>}
+        </ul>
+      </section>
     </div>
   );
 }
@@ -140,7 +183,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
-function LeadCard({ lead }: { lead: Lead }) {
+function LeadCard({ lead, answer }: { lead: Lead; answer?: Feedback }) {
   const bought = lead.boughtPackage == null ? "" : lead.boughtPackage ? "ano" : "ne";
 
   return (
@@ -166,6 +209,21 @@ function LeadCard({ lead }: { lead: Lead }) {
         <Info label="Oblast" value={lead.locationArea} />
         <Info label="Termíny" value={lead.preferredTimes} />
         <Info label="Co bolí" value={lead.problemDescription} wide />
+        <Info
+          label="Do kdy termín a kolik za termín do 48 h"
+          value={
+            answer ? (
+              <>
+                {answer.rating && `${ratingEmoji(answer.rating)} ${RATING_LABELS[answer.rating]}`}
+                {answer.rating && answer.message && " · "}
+                {answer.message}
+              </>
+            ) : (
+              <span className="text-muted">Bez odpovědi</span>
+            )
+          }
+          wide
+        />
       </dl>
 
       <form action={updateLead} className="mt-5 grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-5">
