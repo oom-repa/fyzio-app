@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { FeedbackWidget } from "@/components/feedback-widget";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <span>Fyzioterapie bez čekání</span>
           </div>
         </footer>
+        <FeedbackWidget />
       </body>
     </html>
   );

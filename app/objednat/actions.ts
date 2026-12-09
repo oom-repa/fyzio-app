@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { LAST_LEAD_COOKIE } from "@/lib/feedback-format";
 import { CHANNEL_COOKIE, PRODUCT_IDS, URGENCY_IDS, type ProductId, type Urgency } from "@/lib/products";
 import { leads } from "@/lib/schema";
 
@@ -19,9 +20,10 @@ export async function submitLead(_prev: string | null, form: FormData): Promise<
   if (REQUIRED.some((key) => !value(key))) return "Vyplňte prosím všechna povinná pole.";
   if (!value("email").includes("@")) return "Zkontrolujte prosím e-mail.";
 
-  const channel = (await cookies()).get(CHANNEL_COOKIE)?.value || "direct";
+  const jar = await cookies();
+  const channel = jar.get(CHANNEL_COOKIE)?.value || "direct";
 
-  await db()
+  const [lead] = await db()
     .insert(leads)
     .values({
       product,
@@ -34,7 +36,11 @@ export async function submitLead(_prev: string | null, form: FormData): Promise<
       durationOfIssue: value("durationOfIssue"),
       locationArea: value("locationArea"),
       preferredTimes: value("preferredTimes"),
-    });
+    })
+    .returning({ id: leads.id });
+
+  // Odpověď na otázku o rychlosti a ceně na /hotovo se přiřadí k této objednávce.
+  jar.set(LAST_LEAD_COOKIE, lead.id, { maxAge: 60 * 60 * 24, httpOnly: true, sameSite: "lax", path: "/" });
 
   redirect("/hotovo");
 }

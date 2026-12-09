@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AfterOrderQuestion } from "@/components/after-order-question";
 
 export default function DonePage() {
   return (
@@ -9,6 +10,7 @@ export default function DonePage() {
       <Link href="/" className="btn mt-10">
         Zpět na úvod
       </Link>
+      <AfterOrderQuestion />
     </div>
   );
 }
