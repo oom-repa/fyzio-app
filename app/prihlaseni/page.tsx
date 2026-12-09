@@ -4,7 +4,7 @@ import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD_INPUT } from "@/lib/demo-account";
 
-// Přihlášení do administrace; demo účty (demo1, demo2) se zakládají samy, viz lib/demo-account.ts.
+// Přihlášení do administrace; demo účty (fyzioterapeutka.klara, provozovatel) se zakládají samy, viz lib/demo-account.ts.
 export default function SignInPage() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -14,7 +14,7 @@ export default function SignInPage() {
     setError("");
     try {
       // @neon/auth při špatném hesle výjimku vyhazuje, jindy ji vrací v `error`.
-      // Demo jména („demo1“, „demo2“) s heslem „demo“ přeloží na demo účty server (lib/demo-account.ts).
+      // Demo jména („fyzioterapeutka.klara“, „provozovatel“) s heslem „demo“ přeloží na demo účty server (lib/demo-account.ts).
       const { error } = await authClient.signIn.email({ email, password });
       if (error) throw error;
       window.location.replace("/admin");
@@ -72,7 +72,7 @@ export default function SignInPage() {
               </button>
               <p className="mt-1 text-xs text-muted">
                 <strong>
-                  {a.login} – {a.label}
+                  {a.label} – {a.login}
                 </strong>{" "}
                 · {a.description}
               </p>

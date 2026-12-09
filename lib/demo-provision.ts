@@ -9,7 +9,8 @@ import type { DemoAccount } from "./demo-account.ts";
  * 1. Podívá se do schématu `neon_auth` (stejná databáze jako DATABASE_URL), jestli účet existuje.
  * 2. Neexistuje → oficiální registrace `POST <NEON_AUTH_BASE_URL>/sign-up/email` s hlavičkou
  *    Origin z trusted domains (heslo zahashuje Neon Auth, proběhne i webhook user.before_create).
- * 3. Účet označí jako ověřený (`emailVerified`), kdyby Neon Auth ověření e-mailu vyžadoval.
+ * 3. Účet označí jako ověřený (`emailVerified`), kdyby Neon Auth ověření e-mailu vyžadoval,
+ *    a srovná zobrazované jméno účtu s `name` z lib/demo-account.ts.
  * 4. Pokud heslo účtu neodpovídá `DEMO_PASSWORD` (třeba se env změnilo), přepíše hash
  *    ve formátu Better Auth (scrypt N=16384, r=16, p=1, 64 B, `salt:klíč` v hex).
  * Když schéma `neon_auth` není čitelné, zkusí aspoň registraci přes API.
@@ -18,7 +19,7 @@ import type { DemoAccount } from "./demo-account.ts";
 export type Query = (sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
 
 export type ProvisionOptions = {
-  account: Pick<DemoAccount, "email" | "label">;
+  account: Pick<DemoAccount, "email" | "name">;
   password: string;
   authBaseUrl: string;
   /** Origin povolený v Neon Auth → trusted domains (adresa appky). */
@@ -63,11 +64,11 @@ export function appOrigin(env: Record<string, string | undefined>) {
   return host ? `https://${host}` : "http://localhost:3000";
 }
 
-type DbUser = { id: string; emailVerified: boolean; password: string | null };
+type DbUser = { id: string; name: string | null; emailVerified: boolean; password: string | null };
 
 async function findUser(query: Query, email: string): Promise<DbUser | undefined> {
   const { rows } = await query(
-    `SELECT u.id, u."emailVerified", a.password
+    `SELECT u.id, u.name, u."emailVerified", a.password
        FROM neon_auth."user" u
        LEFT JOIN neon_auth.account a ON a."userId" = u.id AND a."providerId" = 'credential'
       WHERE lower(u.email) = $1
@@ -82,7 +83,7 @@ async function signUp(opts: ProvisionOptions) {
   const res = await doFetch(`${opts.authBaseUrl.replace(/\/+$/, "")}/sign-up/email`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Origin: opts.origin },
-    body: JSON.stringify({ email: opts.account.email, password: opts.password, name: `Demo – ${opts.account.label}` }),
+    body: JSON.stringify({ email: opts.account.email, password: opts.password, name: opts.account.name }),
   });
   if (res.ok) return { ok: true, detail: "" };
   const detail = await res.text().catch(() => "");
@@ -114,6 +115,11 @@ export async function ensureDemoAccount(opts: ProvisionOptions): Promise<{ resul
 
   if (!user.emailVerified) {
     await opts.query(`UPDATE neon_auth."user" SET "emailVerified" = true, "updatedAt" = now() WHERE id = $1`, [user.id]);
+  }
+
+  if (user.name !== opts.account.name) {
+    await opts.query(`UPDATE neon_auth."user" SET name = $2, "updatedAt" = now() WHERE id = $1`, [user.id, opts.account.name]);
+    if (result === "existuje") result = "opraven";
   }
 
   if (!user.password || !(await verifyPassword(user.password, opts.password))) {

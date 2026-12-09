@@ -23,7 +23,7 @@ export async function POST(request: Request, context: Context) {
       return Response.json({ message: "Registrace je jen pro pozvané" }, { status: 403 });
     }
   }
-  // Přihlášení „demoN“ / „demo“ přeložíme na demo účet; jeho heslo je jen v env DEMO_PASSWORD.
+  // Přihlášení jménem demo účtu (např. „fyzioterapeutka.klara“, aliasy „demoN“, „demo“) přeložíme na demo účet; jeho heslo je jen v env DEMO_PASSWORD.
   if (path.join("/").endsWith("sign-in/email")) {
     const body = await request.clone().json().catch(() => ({}));
     const login = resolveDemoLogin(String(body.email ?? ""), String(body.password ?? ""), process.env.DEMO_PASSWORD);

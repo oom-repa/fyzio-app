@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { and, desc, eq, type SQL } from "drizzle-orm";
 import { SignOutButton } from "@/components/sign-out-button";
 import { requireStaff } from "@/lib/auth";
-import { canEditLead } from "@/lib/demo-account";
+import { canEditLead, displayName } from "@/lib/demo-account";
 import { db } from "@/lib/db";
 import { formatPercent, summarize } from "@/lib/metrics";
 import { PHYSIOS, PRODUCTS, STATUSES, STATUS_IDS, URGENCIES, type Status } from "@/lib/products";
@@ -38,7 +38,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {physio && <p className="mt-1 text-sm text-muted">{physio} · vidíte jen objednávky přiřazené vám</p>}
         </div>
         <div className="flex gap-4 text-sm text-muted">
-          <span>{user.email}</span>
+          <span>{displayName(user.email)}</span>
           <SignOutButton />
         </div>
       </div>

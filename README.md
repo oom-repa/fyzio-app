@@ -70,11 +70,11 @@ Vyzkoušení: každá role má vlastní demo účet (`lib/demo-account.ts`), na 
 
 | Jméno / heslo | Role | Co vidí |
 |---|---|---|
-| `demo1` / `demo` | fyzioterapeut | fyzioterapeutka Mgr. Klára Pohybová: jen objednávky přiřazené jí, přiřazení měnit nemůže |
-| `demo2` / `demo` | provozovatel | celá administrace s fiktivními daty |
+| `fyzioterapeutka.klara` / `demo` | fyzioterapeut | fyzioterapeutka Mgr. Klára Pohybová: jen objednávky přiřazené jí (v `seed.sql` jich má pět), přiřazení měnit nemůže |
+| `provozovatel` / `demo` | provozovatel | celá administrace s fiktivními daty |
 | bez přihlášení | klient | `/objednat` |
 
-Starší `demo` / `demo` funguje dál jako alias pro provozovatele, na stránce se neukazuje.
+Přihlašovací jméno je role + křestní jméno (malá písmena bez diakritiky); v appce se místo technického e-mailu ukazuje jméno účtu (např. „Mgr. Klára Pohybová“). Starší `demo` / `demo` funguje dál jako alias pro provozovatele, stejně tak `demo1` (fyzioterapeutka) a `demo2` (provozovatel); na stránce se neukazují.
 
 ### Demo účty a ukázková data se zakládají samy
 
@@ -85,6 +85,7 @@ Nic se neregistruje ani nespouští ručně. `npm run vercel-build` (na Vercelu 
    - podívá se do schématu `neon_auth` (stejná DB jako `DATABASE_URL`), jestli účet existuje;
    - chybí-li, zaregistruje ho oficiálně přes `POST <NEON_AUTH_BASE_URL>/sign-up/email` s hlavičkou `Origin` produkční adresy (`VERCEL_PROJECT_PRODUCTION_URL`, musí být v Neon Auth → trusted domains); heslo hashuje Neon Auth a projde i webhook `user.before_create` (demo e-maily povoluje vždy);
    - nastaví `emailVerified = true`, kdyby Neon Auth vyžadoval ověření e-mailu;
+   - srovná jméno účtu se jménem v `lib/demo-account.ts` (dřívější „Demo – …“ přejmenuje);
    - nesedí-li heslo účtu na `DEMO_PASSWORD`, přepíše hash ve formátu Better Auth (scrypt, `salt:klíč`).
    Build tím nikdy neshodí; co se nepovede, je v logu buildu.
 3. Pojistka: když přihlášení demo účtu selže (401/403), `app/api/auth/[...path]` zavolá totéž `ensureDemoAccount` (s Origin z požadavku) a přihlášení zopakuje.

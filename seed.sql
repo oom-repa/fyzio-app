@@ -1,5 +1,5 @@
 -- Fiktivní ukázkové poptávky, ať administrace (demo účet provozovatele) i pohled demo fyzioterapeutky
--- (Mgr. Klára Pohybová, lib/demo-account.ts) nejsou prázdné. Nahrává se automaticky při buildu (scripts/seed.mjs), idempotentně.
+-- (účet fyzioterapeutka.klara = Mgr. Klára Pohybová, lib/demo-account.ts) nejsou prázdné. Nahrává se automaticky při buildu (scripts/seed.mjs), idempotentně.
 INSERT INTO leads (id, created_at, product, status, channel, name, email, phone, problem_description, duration_of_issue, urgency, location_area, preferred_times, assigned_physio, notes, satisfaction, bought_package)
 VALUES
   ('00000000-0000-4000-8000-000000000001', now() - interval '9 days', 'sezeni', 'probehlo', 'fb', 'Jana Ukázková', 'jana@example.com', '+420 600 000 001', 'Bolest v bedrech po delším sezení, vystřeluje do levé nohy.', '1–6 měsíců', 'chronicke', 'Praha 5', 'Všední dny po 17:00', 'Mgr. Klára Pohybová', 'Po sezení výrazná úleva, zájem o balíček.', 9, true),
