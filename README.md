@@ -65,7 +65,7 @@ Klienti: samoplátci v bolesti. Nabídka: nezávislí fyzioterapeuti, v pilotu j
 - `seed.sql` – deset fiktivních objednávek (část přiřazená demo fyzioterapeutce)
 - `tests/` – `node --test`
 
-Vyzkoušení: každá role má vlastní demo účet (`lib/demo-account.ts`), na přihlašovací stránce jsou jako tlačítka „Vyzkoušet jako …“. Server krátké jméno a heslo `demo` přeloží na skutečný účet; heslo obou účtů je v env `DEMO_PASSWORD`. Role je pevně daná e-mailem účtu, změnit ji nejde.
+Vyzkoušení: každá role má vlastní demo účet (`lib/demo-account.ts`), na přihlašovací stránce jsou jako tlačítka „Vyzkoušet jako …“. Server krátké jméno a heslo `demo` přeloží na skutečný účet; heslo obou účtů je v env `DEMO_PASSWORD`. Role je pevně daná e-mailem účtu, změnit ji nejde. Demo účty jsou veřejný přístup: skutečné objednávky jen čtou, měnit smí jen ukázkové ze `seed.sql` (id s prefixem `00000000-0000-4000-8000-`); server jinou úpravu zamítne (`canEditLead`).
 
 | Jméno / heslo | Účet | Co vidí |
 |---|---|---|

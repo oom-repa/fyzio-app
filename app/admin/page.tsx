@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { and, desc, eq, type SQL } from "drizzle-orm";
 import { SignOutButton } from "@/components/sign-out-button";
 import { requireStaff } from "@/lib/auth";
+import { canEditLead } from "@/lib/demo-account";
 import { db } from "@/lib/db";
 import { formatPercent, summarize } from "@/lib/metrics";
 import { PHYSIOS, PRODUCTS, STATUSES, STATUS_IDS, URGENCIES, type Status } from "@/lib/products";
@@ -126,7 +127,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <p className="mt-4 text-sm text-muted">Zobrazeno: {shown.length}</p>
       <ul className="mt-3 space-y-4">
         {shown.map((lead) => (
-          <LeadCard key={lead.id} lead={lead} physio={physio} />
+          <LeadCard key={lead.id} lead={lead} physio={physio} editable={canEditLead(user.email, lead.id)} />
         ))}
       </ul>
     </div>
@@ -143,7 +144,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
-function LeadCard({ lead, physio }: { lead: Lead; physio: string | null }) {
+function LeadCard({ lead, physio, editable }: { lead: Lead; physio: string | null; editable: boolean }) {
   const bought = lead.boughtPackage == null ? "" : lead.boughtPackage ? "ano" : "ne";
 
   return (
@@ -217,7 +218,9 @@ function LeadCard({ lead, physio }: { lead: Lead; physio: string | null }) {
           </select>
         </div>
         <div className="flex items-end">
-          <button className="btn-primary w-full py-2.5">Uložit</button>
+          <button disabled={!editable} title={editable ? undefined : "Demo účet skutečné objednávky jen čte"} className="btn-primary w-full py-2.5">
+            Uložit
+          </button>
         </div>
         <div className="sm:col-span-2 lg:col-span-5">
           <label className="label text-xs">Interní poznámka</label>
