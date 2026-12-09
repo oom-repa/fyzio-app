@@ -1,16 +1,55 @@
 /**
- * Sdílený přihlašovací údaj pro zájemce: jméno „demo“, heslo „demo“.
- * Neon Auth chce e-mail a heslo aspoň 8 znaků, proto server (app/api/auth/[...path]/route.ts)
- * tuto dvojici přeloží na skutečný demo účet s fiktivními daty. Heslo demo účtu
- * je jen v env `DEMO_PASSWORD`, v kódu není.
+ * Demo účty pro zájemce – jeden pro každou roli. Na přihlašovací stránce se zadá krátké
+ * jméno (`demo`, `demo-fyzio`) a heslo „demo“. Neon Auth chce e-mail a heslo aspoň 8 znaků,
+ * proto server (app/api/auth/[...path]/route.ts) tuto dvojici přeloží na skutečný demo účet
+ * s fiktivními daty. Heslo demo účtů je jen v env `DEMO_PASSWORD`, v kódu není.
+ * Role demo účtu je pevně daná jeho e-mailem, změnit ji nejde.
  */
-export const DEMO_LOGIN = "demo";
-export const DEMO_EMAIL = "demo@fyzio-app-demo.cz";
+export const DEMO_PASSWORD_INPUT = "demo";
 
-/** `demo` / `demo` → e-mail demo účtu a `demoPassword`; bez `demoPassword` nebo jinak beze změny. */
+export type DemoAccount = {
+  login: string;
+  email: string;
+  role: "provozovatel" | "fyzioterapeut";
+  label: string;
+  description: string;
+  /** Jméno fyzioterapeuta z PHYSIOS (lib/products.ts) – vidí jen objednávky přiřazené jemu. */
+  physio?: string;
+};
+
+export const DEMO_ACCOUNTS: DemoAccount[] = [
+  {
+    login: "demo",
+    email: "demo@fyzio-app-demo.cz",
+    role: "provozovatel",
+    label: "provozovatel",
+    description: "Administrace: všechny objednávky, kanály a metriky.",
+  },
+  {
+    login: "demo-fyzio",
+    email: "demo-fyzio@fyzio-app-demo.cz",
+    role: "fyzioterapeut",
+    label: "fyzioterapeut",
+    description: "Jen objednávky přiřazené fyzioterapeutce Mgr. Kláře Pohybové.",
+    physio: "Mgr. Klára Pohybová",
+  },
+];
+
+export const DEMO_LOGIN = DEMO_ACCOUNTS[0].login;
+export const DEMO_EMAIL = DEMO_ACCOUNTS[0].email;
+
+/** Demo účet podle e-mailu, nebo undefined. */
+export function demoAccountByEmail(email: string | null | undefined) {
+  const address = (email ?? "").trim().toLowerCase();
+  return DEMO_ACCOUNTS.find((a) => a.email === address);
+}
+
+/** `demo` / `demo` (a další demo jména) → e-mail demo účtu a `demoPassword`; bez `demoPassword` nebo jinak beze změny. */
 export function resolveDemoLogin(email: string, password: string, demoPassword: string | undefined) {
-  if (demoPassword && email.trim().toLowerCase() === DEMO_LOGIN && password === DEMO_LOGIN) {
-    return { email: DEMO_EMAIL, password: demoPassword };
+  const login = email.trim().toLowerCase();
+  const account = DEMO_ACCOUNTS.find((a) => a.login === login);
+  if (demoPassword && account && password === DEMO_PASSWORD_INPUT) {
+    return { email: account.email, password: demoPassword };
   }
   return { email, password };
 }

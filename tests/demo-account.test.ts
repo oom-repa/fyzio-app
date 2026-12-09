@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEMO_EMAIL, resolveDemoLogin } from "../lib/demo-account.ts";
+import { DEMO_ACCOUNTS, DEMO_EMAIL, demoAccountByEmail, resolveDemoLogin } from "../lib/demo-account.ts";
+import { isEmailAllowed } from "../lib/allowed-emails.ts";
 
 test("demo / demo se přeloží na demo účet", () => {
   assert.deepEqual(resolveDemoLogin("demo", "demo", "smyslene-heslo"), { email: DEMO_EMAIL, password: "smyslene-heslo" });
@@ -12,4 +13,18 @@ test("ostatní přihlášení i chybějící heslo demo účtu projdou beze změ
   assert.deepEqual(resolveDemoLogin("demo", "spatne", "x"), { email: "demo", password: "spatne" });
   assert.deepEqual(resolveDemoLogin("demo", "demo", undefined), { email: "demo", password: "demo" });
   assert.deepEqual(resolveDemoLogin("demo", "demo", ""), { email: "demo", password: "demo" });
+});
+
+test("demo-fyzio / demo se přeloží na demo účet fyzioterapeuta", () => {
+  const fyzio = DEMO_ACCOUNTS.find((a) => a.login === "demo-fyzio")!;
+  assert.deepEqual(resolveDemoLogin("demo-fyzio", "demo", "x"), { email: fyzio.email, password: "x" });
+  assert.equal(demoAccountByEmail(fyzio.email)?.role, "fyzioterapeut");
+  assert.ok(fyzio.physio);
+});
+
+test("každá role má vlastní demo účet a demo účty se smí registrovat", () => {
+  assert.equal(new Set(DEMO_ACCOUNTS.map((a) => a.role)).size, DEMO_ACCOUNTS.length);
+  assert.equal(demoAccountByEmail(DEMO_EMAIL)?.role, "provozovatel");
+  for (const a of DEMO_ACCOUNTS) assert.ok(isEmailAllowed(a.email, ""));
+  assert.equal(demoAccountByEmail("jan@firma.cz"), undefined);
 });

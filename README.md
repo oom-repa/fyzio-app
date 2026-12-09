@@ -62,10 +62,16 @@ Klienti: samoplátci v bolesti. Nabídka: nezávislí fyzioterapeuti, v pilotu j
 - `lib/metrics.ts` – souhrn pro administraci
 - `lib/schema.ts` + `migrations/NNN_*.sql` – tabulka `leads`; `scripts/migrate.mjs` migrace spouští (na Vercelu při produkčním buildu)
 - `lib/auth.ts` – Neon Auth (`requireAdmin()` v administraci)
-- `seed.sql` – tři fiktivní objednávky
+- `seed.sql` – deset fiktivních objednávek (část přiřazená demo fyzioterapeutce)
 - `tests/` – `node --test`
 
-Vyzkoušení: na přihlašovací stránce jméno `demo` a heslo `demo` – server je přeloží na demo účet `demo@fyzio-app-demo.cz` s fiktivními daty (`lib/demo-account.ts`), jeho heslo je v env `DEMO_PASSWORD`.
+Vyzkoušení: každá role má vlastní demo účet (`lib/demo-account.ts`), na přihlašovací stránce jsou jako tlačítka „Vyzkoušet jako …“. Server krátké jméno a heslo `demo` přeloží na skutečný účet; heslo obou účtů je v env `DEMO_PASSWORD`. Role je pevně daná e-mailem účtu, změnit ji nejde.
+
+| Jméno / heslo | Účet | Co vidí |
+|---|---|---|
+| `demo` / `demo` | `demo@fyzio-app-demo.cz` | provozovatel: celá administrace s fiktivními daty |
+| `demo-fyzio` / `demo` | `demo-fyzio@fyzio-app-demo.cz` | fyzioterapeutka Mgr. Klára Pohybová: jen objednávky přiřazené jí, přiřazení měnit nemůže |
+| bez přihlášení | – | klient: `/objednat` |
 
 ## Spuštění
 
@@ -77,7 +83,7 @@ npm run dev
 npm test && npm run lint && npm run build
 ```
 
-Adminem je jen účet, jehož e-mail je v `ADMIN_EMAILS` (čárkami oddělený seznam); ostatní přihlášení do `/admin` nesmí. Admin účet se zaregistruje přes `POST /api/auth/sign-up/email` (e-mail musí být v `ALLOWED_EMAILS`).
+Adminem je účet, jehož e-mail je v `ADMIN_EMAILS` (čárkami oddělený seznam), a demo účet provozovatele; demo fyzioterapeut vidí v `/admin` jen své objednávky, ostatní přihlášení do `/admin` nesmí. Admin účet se zaregistruje přes `POST /api/auth/sign-up/email` (e-mail musí být v `ALLOWED_EMAILS`).
 
 Registrace jen pro e-maily nebo domény z env `ALLOWED_EMAILS` (čárkami, např. `jan@firma.cz,@mildblue.cz`; prázdné = nikdo, přihlášení existujících účtů funguje dál): `app/api/auth/[...path]` dá hezkou hlášku, skutečnou kontrolu dělá blokující webhook Neon Auth `user.before_create` (`app/api/neon-auth-webhook`, `lib/neon-auth-webhook.ts`), nastavený v Neon Auth na `https://<adresa appky>/api/neon-auth-webhook`.
 
