@@ -13,3 +13,10 @@ VALUES
   ('00000000-0000-4000-8000-000000000009', now() - interval '2 days', 'sezeni', 'domluveno', 'fb', 'Anna Nahodilá', 'anna@example.com', '+420 600 000 009', 'Bolí mě zápěstí od myši, brní prsty.', '1–6 měsíců', 'chronicke', 'Praha 1', 'Polední pauza', 'Mgr. Klára Pohybová', 'Středa 12:00 v praxi.', NULL, NULL),
   ('00000000-0000-4000-8000-000000000010', now() - interval '5 hours', 'sezeni', 'nova', 'google', 'Jiří Zkušební', 'jiri@example.com', '+420 600 000 010', 'Ráno jsem se nemohl narovnat, ostrá bolest v kříži.', 'Pár dní', 'akutni', 'Praha 8', 'Co nejdřív', NULL, NULL, NULL, NULL)
 ON CONFLICT (id) DO NOTHING;
+
+-- Fiktivní odpovědi na otázku po objednávce (rychlost a cena), ať je v administraci vidět, jak vypadají.
+INSERT INTO feedback (id, created_at, kind, question, rating, message, channel, lead_id, page_url, app_version, role)
+VALUES
+  ('00000000-0000-4000-8000-0000000000f1', now() - interval '9 days', 'otazka', 'Do kdy termín potřebujete a kolik byste dali za termín do 48 hodin?', 'dolu', 'Stačí do týdne, za spěch bych nepřiplácela.', 'fb', '00000000-0000-4000-8000-000000000001', '/hotovo', 'seed', 'nepřihlášený'),
+  ('00000000-0000-4000-8000-0000000000f2', now() - interval '4 days', 'otazka', 'Do kdy termín potřebujete a kolik byste dali za termín do 48 hodin?', 'nahoru', 'Ideálně zítra, za rychlý termín bych klidně připlatil.', 'ig', '00000000-0000-4000-8000-000000000002', '/hotovo', 'seed', 'nepřihlášený')
+ON CONFLICT (id) DO NOTHING;

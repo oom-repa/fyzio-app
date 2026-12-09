@@ -1,4 +1,5 @@
 import { boolean, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import type { FeedbackKind, Rating } from "./feedback-format";
 import type { ProductId, Status, Urgency } from "./products";
 
 // Zrcadlí migrations/*.sql – tabulky se zakládají migracemi, ne Drizzlem.
@@ -24,3 +25,26 @@ export const leads = pgTable("leads", {
 });
 
 export type Lead = typeof leads.$inferSelect;
+
+export const feedback = pgTable("feedback", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  kind: text("kind").$type<FeedbackKind>().notNull(),
+  question: text("question"),
+  rating: text("rating").$type<Rating>(),
+  message: text("message"),
+  who: text("who"),
+  od: text("od"),
+  channel: text("channel"),
+  leadId: uuid("lead_id"),
+  pageUrl: text("page_url"),
+  appVersion: text("app_version"),
+  account: text("account"),
+  role: text("role"),
+  userAgent: text("user_agent"),
+  viewport: text("viewport"),
+  lastError: text("last_error"),
+  githubIssueUrl: text("github_issue_url"),
+});
+
+export type Feedback = typeof feedback.$inferSelect;

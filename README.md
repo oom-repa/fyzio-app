@@ -54,15 +54,17 @@ Klienti: samoplátci v bolesti. Nabídka: nezávislí fyzioterapeuti, v pilotu j
 - `/` – landing s nabídkou. Parametr `?ref=`, `utm_source` nebo `utm_campaign` uloží `proxy.ts` do cookie (30 dní).
 - `/objednat` – objednávka (sezení / balíček, kontakt, co bolí, jak dlouho, akutnost, oblast, časy). Server action `app/objednat/actions.ts` uloží lead s kanálem z cookie (jinak `direct`).
 - `/hotovo` – potvrzení. Žádný e-mail se neposílá.
-- `/admin` – po přihlášení (`/prihlaseni`): metriky, rozpad podle kanálu, filtr, úprava stavu, přiřazení fyzioterapeuta, poznámka, spokojenost a „koupil balíček“.
+- `/admin` – po přihlášení (`/prihlaseni`): metriky, rozpad podle kanálu, filtr, úprava stavu, přiřazení fyzioterapeuta, poznámka, spokojenost a „koupil balíček“; u objednávky odpověď na otázku o rychlosti a ceně, dole posledních 20 zpětných vazeb.
+- Zpětná vazba: tlačítko vpravo dole na každé stránce včetně administrace (Chyba / Nápad / Dojem, diktování, nepovinné „Kdo jste“), na `/hotovo` otázka „Do kdy termín potřebujete a kolik byste dali za termín do 48 hodin?“ (palec + věta, jednou za návštěvu). `POST /api/feedback` uloží do tabulky `feedback` s kanálem z cookie, ID objednávky (ne popis potíží), účtem, rolí, verzí (commit), prohlížečem, oknem a poslední chybou z konzole; s `FEEDBACK_GITHUB_TOKEN` založí i issue v `FEEDBACK_GITHUB_REPO` (výchozí `oom-repa/zpetna-vazba`) se štítkem `fyzio-app`. Osobní odkaz `?od=jmeno` se uloží do cookie a přidá ke zpětné vazbě.
 
 ## Struktura
 
 - `lib/products.ts` – nabídka, ceny, stavy, číselníky, seznam fyzioterapeutů a čtení kanálu z URL (vše na jednom místě)
 - `lib/metrics.ts` – souhrn pro administraci
-- `lib/schema.ts` + `migrations/NNN_*.sql` – tabulka `leads`; `scripts/migrate.mjs` migrace spouští (na Vercelu při produkčním buildu)
+- `lib/feedback.ts` + `lib/feedback-format.ts` – uložení zpětné vazby a issue na GitHubu; `components/feedback-*.tsx`, `components/after-order-question.tsx` – panel a otázka
+- `lib/schema.ts` + `migrations/NNN_*.sql` – tabulky `leads` a `feedback`; `scripts/migrate.mjs` migrace spouští (na Vercelu při produkčním buildu)
 - `lib/auth.ts` – Neon Auth (`requireAdmin()` v administraci)
-- `seed.sql` – deset fiktivních objednávek (část přiřazená demo fyzioterapeutce); nahrává se při buildu
+- `seed.sql` – deset fiktivních objednávek (část přiřazená demo fyzioterapeutce) a dvě odpovědi na otázku o rychlosti; nahrává se při buildu
 - `lib/demo-account.ts` + `lib/demo-provision.ts` – demo účty po rolích a jejich automatické založení
 - `tests/` – `node --test`
 
