@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { and, desc, eq, type SQL } from "drizzle-orm";
 import { SignOutButton } from "@/components/sign-out-button";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
+import { canEditLead, displayName } from "@/lib/demo-account";
 import { db } from "@/lib/db";
 import { FEEDBACK_KINDS, RATING_LABELS, ratingEmoji } from "@/lib/feedback-format";
 import { formatPercent, summarize } from "@/lib/metrics";
@@ -14,16 +15,18 @@ export const metadata: Metadata = { title: "Administrace – Fyzio hned" };
 type Filters = { stav?: string; kanal?: string };
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<Filters> }) {
-  const user = await requireAdmin();
+  const { user, physio } = await requireStaff();
   const { stav, kanal } = await searchParams;
 
-  const all = await db().select().from(leads).orderBy(desc(leads.createdAt));
+  // Fyzioterapeut vidí jen objednávky přiřazené jemu, admin vše.
+  const mine = physio ? eq(leads.assignedPhysio, physio) : undefined;
+  const all = await db().select().from(leads).where(mine).orderBy(desc(leads.createdAt));
   const stats = summarize(all);
 
-  const where: SQL[] = [];
+  const where: SQL[] = mine ? [mine] : [];
   if (stav && STATUS_IDS.includes(stav as Status)) where.push(eq(leads.status, stav as Status));
   if (kanal) where.push(eq(leads.channel, kanal));
-  const shown = where.length
+  const shown = stav || kanal
     ? await db().select().from(leads).where(and(...where)).orderBy(desc(leads.createdAt))
     : all;
 
@@ -39,11 +42,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     <div className="mx-auto max-w-5xl px-5 py-10">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
-          <p className="eyebrow">Administrace</p>
-          <h1 className="mt-2 font-serif text-3xl tracking-tight">Objednávky</h1>
+          <p className="eyebrow">{physio ? "Fyzioterapeut/ka" : "Administrace"}</p>
+          <h1 className="mt-2 font-serif text-3xl tracking-tight">{physio ? "Moje objednávky" : "Objednávky"}</h1>
+          {physio && <p className="mt-1 text-sm text-muted">{physio} · vidíte jen objednávky přiřazené vám</p>}
         </div>
         <div className="flex gap-4 text-sm text-muted">
-          <span>{user.email}</span>
+          <span>{displayName(user.email)}</span>
           <SignOutButton />
         </div>
       </div>
@@ -137,7 +141,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <p className="mt-4 text-sm text-muted">Zobrazeno: {shown.length}</p>
       <ul className="mt-3 space-y-4">
         {shown.map((lead) => (
-          <LeadCard key={lead.id} lead={lead} answer={answerByLead.get(lead.id)} />
+          <LeadCard key={lead.id} lead={lead} physio={physio} editable={canEditLead(user.email, lead.id)} answer={answerByLead.get(lead.id)} />
         ))}
       </ul>
 
@@ -183,7 +187,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
-function LeadCard({ lead, answer }: { lead: Lead; answer?: Feedback }) {
+function LeadCard({ lead, physio, editable, answer }: { lead: Lead; physio: string | null; editable: boolean; answer?: Feedback }) {
   const bought = lead.boughtPackage == null ? "" : lead.boughtPackage ? "ano" : "ne";
 
   return (
@@ -240,7 +244,12 @@ function LeadCard({ lead, answer }: { lead: Lead; answer?: Feedback }) {
         </div>
         <div>
           <label className="label text-xs">Fyzioterapeut/ka</label>
-          <select name="assignedPhysio" defaultValue={lead.assignedPhysio ?? ""} className="input py-2 text-sm">
+          <select
+            name="assignedPhysio"
+            defaultValue={lead.assignedPhysio ?? ""}
+            disabled={physio != null}
+            className="input py-2 text-sm"
+          >
             <option value="">Nepřiřazeno</option>
             {PHYSIOS.map((p) => (
               <option key={p}>{p}</option>
@@ -267,7 +276,9 @@ function LeadCard({ lead, answer }: { lead: Lead; answer?: Feedback }) {
           </select>
         </div>
         <div className="flex items-end">
-          <button className="btn-primary w-full py-2.5">Uložit</button>
+          <button disabled={!editable} title={editable ? undefined : "Demo účet skutečné objednávky jen čte"} className="btn-primary w-full py-2.5">
+            Uložit
+          </button>
         </div>
         <div className="sm:col-span-2 lg:col-span-5">
           <label className="label text-xs">Interní poznámka</label>

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { createNeonAuth } from "@neon/auth/next/server";
 import { connection } from "next/server";
+import { demoAccountByEmail } from "./demo-account";
 
 // Tajemství pro cookies odvozujeme z DATABASE_URL, ať není potřeba další secret.
 // Kdo zná DATABASE_URL, má stejně přístup ke všemu.
@@ -32,9 +33,10 @@ export async function requireUser() {
   return user;
 }
 
-/** Admin = e-mail je v env ADMIN_EMAILS (čárkami oddělený seznam). */
+/** Admin = e-mail je v env ADMIN_EMAILS (čárkami oddělený seznam), nebo demo účet provozovatele. */
 export function isAdmin(user: { email: string } | null) {
   if (!user?.email) return false;
+  if (demoAccountByEmail(user.email)?.role === "provozovatel") return true;
   const admins = (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase());
   return admins.includes(user.email.toLowerCase());
 }
@@ -44,4 +46,16 @@ export async function requireAdmin() {
   const user = await requireUser();
   if (!isAdmin(user)) throw new Error("Jen pro admina");
   return user;
+}
+
+/**
+ * Přístup do administrace: admin vidí vše (`physio` = null), demo fyzioterapeut
+ * jen objednávky přiřazené jemu (`physio` = jeho jméno). Ostatní vyhodí chybu.
+ */
+export async function requireStaff() {
+  const user = await requireUser();
+  if (isAdmin(user)) return { user, physio: null };
+  const physio = demoAccountByEmail(user.email)?.physio;
+  if (physio) return { user, physio };
+  throw new Error("Jen pro admina");
 }
