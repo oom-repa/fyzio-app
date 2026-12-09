@@ -2,7 +2,7 @@
 
 Prototyp pro pilot: web, kde si lidé v bolesti rychle objednají sezení u nezávislého fyzioterapeuta, a administrace, která ukazuje, ze kterého kanálu objednávky přicházejí. Terapie, platba i komunikace probíhají mimo appku. Stejný základ jako [Architipy](https://github.com/oom-repa/architipy).
 
-**Stack:** Next.js 16 (App Router) + TypeScript + Tailwind, Neon Postgres + Drizzle (jen query builder), Neon Auth (jen admin, registrace vypnutá). Hosting Vercel (`fra1`), `Dockerfile` jako záložní cesta.
+**Stack:** Next.js 16 (App Router) + TypeScript + Tailwind, Neon Postgres + Drizzle (jen query builder), Neon Auth (jen administrace, registrace jen pro pozvané). Hosting Vercel (`fra1`), `Dockerfile` jako záložní cesta.
 
 ## Kontext
 
@@ -62,28 +62,46 @@ Klienti: samoplátci v bolesti. Nabídka: nezávislí fyzioterapeuti, v pilotu j
 - `lib/metrics.ts` – souhrn pro administraci
 - `lib/schema.ts` + `migrations/NNN_*.sql` – tabulka `leads`; `scripts/migrate.mjs` migrace spouští (na Vercelu při produkčním buildu)
 - `lib/auth.ts` – Neon Auth (`requireAdmin()` v administraci)
-- `seed.sql` – deset fiktivních objednávek (část přiřazená demo fyzioterapeutce)
+- `seed.sql` – deset fiktivních objednávek (část přiřazená demo fyzioterapeutce); nahrává se při buildu
+- `lib/demo-account.ts` + `lib/demo-provision.ts` – demo účty po rolích a jejich automatické založení
 - `tests/` – `node --test`
 
-Vyzkoušení: každá role má vlastní demo účet (`lib/demo-account.ts`), na přihlašovací stránce jsou jako tlačítka „Vyzkoušet jako …“. Server krátké jméno a heslo `demo` přeloží na skutečný účet; heslo obou účtů je v env `DEMO_PASSWORD`. Role je pevně daná e-mailem účtu, změnit ji nejde. Demo účty jsou veřejný přístup: skutečné objednávky jen čtou, měnit smí jen ukázkové ze `seed.sql` (id s prefixem `00000000-0000-4000-8000-`); server jinou úpravu zamítne (`canEditLead`).
+Vyzkoušení: každá role má vlastní demo účet (`lib/demo-account.ts`), na přihlašovací stránce jsou jako tlačítka „Vyzkoušet jako …“ s přihlašovacím jménem. Heslo je pro všechny `demo`. Server jméno přeloží na skrytý technický e-mail účtu a skutečné heslo z env `DEMO_PASSWORD`; uživatel e-mail nikdy nevidí ani nezadává. Role je pevně daná e-mailem účtu, změnit ji nejde. Demo účty jsou veřejný přístup: skutečné objednávky jen čtou, měnit smí jen ukázkové ze `seed.sql` (id s prefixem `00000000-0000-4000-8000-`); server jinou úpravu zamítne (`canEditLead`).
 
-| Jméno / heslo | Účet | Co vidí |
+| Jméno / heslo | Role | Co vidí |
 |---|---|---|
-| `demo` / `demo` | `demo@fyzio-app-demo.cz` | provozovatel: celá administrace s fiktivními daty |
-| `demo-fyzio` / `demo` | `demo-fyzio@fyzio-app-demo.cz` | fyzioterapeutka Mgr. Klára Pohybová: jen objednávky přiřazené jí, přiřazení měnit nemůže |
-| bez přihlášení | – | klient: `/objednat` |
+| `demo1` / `demo` | fyzioterapeut | fyzioterapeutka Mgr. Klára Pohybová: jen objednávky přiřazené jí, přiřazení měnit nemůže |
+| `demo2` / `demo` | provozovatel | celá administrace s fiktivními daty |
+| bez přihlášení | klient | `/objednat` |
+
+Starší `demo` / `demo` funguje dál jako alias pro provozovatele, na stránce se neukazuje.
+
+### Demo účty a ukázková data se zakládají samy
+
+Nic se neregistruje ani nespouští ručně. `npm run vercel-build` (na Vercelu jen produkční build) po migracích:
+
+1. `scripts/seed.mjs` nahraje `seed.sql` (idempotentně, `ON CONFLICT DO NOTHING`).
+2. `scripts/demo-accounts.mjs` zavolá `ensureDemoAccount` (`lib/demo-provision.ts`) pro každý demo účet:
+   - podívá se do schématu `neon_auth` (stejná DB jako `DATABASE_URL`), jestli účet existuje;
+   - chybí-li, zaregistruje ho oficiálně přes `POST <NEON_AUTH_BASE_URL>/sign-up/email` s hlavičkou `Origin` produkční adresy (`VERCEL_PROJECT_PRODUCTION_URL`, musí být v Neon Auth → trusted domains); heslo hashuje Neon Auth a projde i webhook `user.before_create` (demo e-maily povoluje vždy);
+   - nastaví `emailVerified = true`, kdyby Neon Auth vyžadoval ověření e-mailu;
+   - nesedí-li heslo účtu na `DEMO_PASSWORD`, přepíše hash ve formátu Better Auth (scrypt, `salt:klíč`).
+   Build tím nikdy neshodí; co se nepovede, je v logu buildu.
+3. Pojistka: když přihlášení demo účtu selže (401/403), `app/api/auth/[...path]` zavolá totéž `ensureDemoAccount` (s Origin z požadavku) a přihlášení zopakuje.
+
+Ručně jde totéž spustit `npm run db:seed` a `npm run db:demo-accounts`.
 
 ## Spuštění
 
 ```bash
 cp .env.example .env.local   # hodnoty z Neon konzole
 npm install
-npm run db:migrate && npm run db:seed
+npm run db:migrate && npm run db:seed && npm run db:demo-accounts
 npm run dev
 npm test && npm run lint && npm run build
 ```
 
-Adminem je účet, jehož e-mail je v `ADMIN_EMAILS` (čárkami oddělený seznam), a demo účet provozovatele; demo fyzioterapeut vidí v `/admin` jen své objednávky, ostatní přihlášení do `/admin` nesmí. Admin účet se zaregistruje přes `POST /api/auth/sign-up/email` (e-mail musí být v `ALLOWED_EMAILS`).
+Adminem je účet, jehož e-mail je v `ADMIN_EMAILS` (čárkami oddělený seznam), a demo účet provozovatele (natvrdo v kódu); demo fyzioterapeut vidí v `/admin` jen své objednávky, ostatní přihlášení do `/admin` nesmí. Admin účet se zaregistruje přes `POST /api/auth/sign-up/email` (e-mail musí být v `ALLOWED_EMAILS`).
 
 Registrace jen pro e-maily nebo domény z env `ALLOWED_EMAILS` (čárkami, např. `jan@firma.cz,@mildblue.cz`; prázdné = nikdo, přihlášení existujících účtů funguje dál): `app/api/auth/[...path]` dá hezkou hlášku, skutečnou kontrolu dělá blokující webhook Neon Auth `user.before_create` (`app/api/neon-auth-webhook`, `lib/neon-auth-webhook.ts`), nastavený v Neon Auth na `https://<adresa appky>/api/neon-auth-webhook`.
 
@@ -91,4 +109,4 @@ Registrace jen pro e-maily nebo domény z env `ALLOWED_EMAILS` (čárkami, např
 
 Projekt napojený na repo, framework **Next.js**, region `fra1`, build command `npm run vercel-build`, proměnné z `.env.example` jako *sensitive*. V Neonu přidat produkční adresu do *Auth → trusted domains*. Každý push do `master` nasazuje. Postup: `PLAYBOOK.md` v `oom-repa/factory`.
 
-Docker: `docker build -t fyzio-app . && docker run -p 3000:3000 --env-file .env.local fyzio-app` (migrace proběhnou při startu).
+Docker: `docker build -t fyzio-app . && docker run -p 3000:3000 --env-file .env.local fyzio-app` (migrace, seed a demo účty proběhnou při startu).

@@ -1,9 +1,30 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEMO_ACCOUNTS, DEMO_EMAIL, canEditLead, demoAccountByEmail, resolveDemoLogin } from "../lib/demo-account.ts";
+import { DEMO_ACCOUNTS, DEMO_EMAIL, canEditLead, demoAccountByEmail, demoAccountByLogin, resolveDemoLogin } from "../lib/demo-account.ts";
 import { isEmailAllowed } from "../lib/allowed-emails.ts";
 
-test("demo / demo se přeloží na demo účet", () => {
+test("demo1, demo2 … v pořadí rolí, provozovatel je poslední", () => {
+  assert.deepEqual(
+    DEMO_ACCOUNTS.map((a) => [a.login, a.role]),
+    [
+      ["demo1", "fyzioterapeut"],
+      ["demo2", "provozovatel"],
+    ],
+  );
+  DEMO_ACCOUNTS.forEach((a, i) => assert.equal(a.login, `demo${i + 1}`));
+  assert.equal(DEMO_ACCOUNTS.at(-1)!.email, DEMO_EMAIL);
+});
+
+test("demoN / demo se přeloží na technický e-mail a DEMO_PASSWORD", () => {
+  for (const a of DEMO_ACCOUNTS) {
+    assert.deepEqual(resolveDemoLogin(a.login, "demo", "tajne"), { email: a.email, password: "tajne" });
+    assert.deepEqual(resolveDemoLogin(a.login.toUpperCase(), "demo", "tajne"), { email: a.email, password: "tajne" });
+  }
+  assert.deepEqual(resolveDemoLogin("demo9", "demo", "tajne"), { email: "demo9", password: "demo" });
+});
+
+test("alias demo / demo zůstává pro provozovatele", () => {
+  assert.equal(demoAccountByLogin("demo")?.role, "provozovatel");
   assert.deepEqual(resolveDemoLogin("demo", "demo", "smyslene-heslo"), { email: DEMO_EMAIL, password: "smyslene-heslo" });
   assert.deepEqual(resolveDemoLogin(" Demo ", "demo", "smyslene-heslo"), { email: DEMO_EMAIL, password: "smyslene-heslo" });
 });
@@ -15,9 +36,8 @@ test("ostatní přihlášení i chybějící heslo demo účtu projdou beze změ
   assert.deepEqual(resolveDemoLogin("demo", "demo", ""), { email: "demo", password: "demo" });
 });
 
-test("demo-fyzio / demo se přeloží na demo účet fyzioterapeuta", () => {
-  const fyzio = DEMO_ACCOUNTS.find((a) => a.login === "demo-fyzio")!;
-  assert.deepEqual(resolveDemoLogin("demo-fyzio", "demo", "x"), { email: fyzio.email, password: "x" });
+test("demo1 je fyzioterapeut s přiřazeným jménem", () => {
+  const fyzio = demoAccountByLogin("demo1")!;
   assert.equal(demoAccountByEmail(fyzio.email)?.role, "fyzioterapeut");
   assert.ok(fyzio.physio);
 });

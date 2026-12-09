@@ -4,7 +4,7 @@ import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD_INPUT } from "@/lib/demo-account";
 
-// Přihlášení jen pro admina; registrace je v Neon Auth vypnutá, účet zakládá správce.
+// Přihlášení do administrace; demo účty (demo1, demo2) se zakládají samy, viz lib/demo-account.ts.
 export default function SignInPage() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -14,7 +14,7 @@ export default function SignInPage() {
     setError("");
     try {
       // @neon/auth při špatném hesle výjimku vyhazuje, jindy ji vrací v `error`.
-      // Demo jména („demo“, „demo-fyzio“) s heslem „demo“ přeloží na demo účty server (lib/demo-account.ts).
+      // Demo jména („demo1“, „demo2“) s heslem „demo“ přeloží na demo účty server (lib/demo-account.ts).
       const { error } = await authClient.signIn.email({ email, password });
       if (error) throw error;
       window.location.replace("/admin");
@@ -38,7 +38,7 @@ export default function SignInPage() {
         <h1 className="font-serif text-3xl tracking-tight">Přihlášení</h1>
         <div>
           <label htmlFor="email" className="label">
-            E-mail
+            E-mail nebo jméno
           </label>
           <input id="email" name="email" type="text" inputMode="email" autoCapitalize="none" required autoComplete="username" className="input" />
         </div>
@@ -56,7 +56,9 @@ export default function SignInPage() {
 
       <section className="mt-10 border-t border-line pt-6">
         <h2 className="font-semibold">Vyzkoušejte demo</h2>
-        <p className="mt-1 text-sm text-muted">Každá role má vlastní účet s fiktivními daty. Heslo je vždy „{DEMO_PASSWORD_INPUT}“.</p>
+        <p className="mt-1 text-sm text-muted">
+          Každá role má vlastní účet s fiktivními daty. Jméno je u tlačítka, heslo je vždy „{DEMO_PASSWORD_INPUT}“.
+        </p>
         <ul className="mt-4 space-y-3">
           {DEMO_ACCOUNTS.map((a) => (
             <li key={a.login}>
@@ -69,7 +71,10 @@ export default function SignInPage() {
                 Vyzkoušet jako {a.label}
               </button>
               <p className="mt-1 text-xs text-muted">
-                Jméno <strong>{a.login}</strong> · {a.description}
+                <strong>
+                  {a.login} – {a.label}
+                </strong>{" "}
+                · {a.description}
               </p>
             </li>
           ))}
@@ -77,7 +82,9 @@ export default function SignInPage() {
             <a href="/objednat" className="btn w-full text-center">
               Vyzkoušet jako klient
             </a>
-            <p className="mt-1 text-xs text-muted">Bez přihlášení – vyplňte objednávku sezení.</p>
+            <p className="mt-1 text-xs text-muted">
+              <strong>bez přihlášení – klient</strong> · Vyplňte objednávku sezení.
+            </p>
           </li>
         </ul>
       </section>

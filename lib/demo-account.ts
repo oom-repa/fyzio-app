@@ -1,42 +1,52 @@
 /**
- * Demo účty pro zájemce – jeden pro každou roli. Na přihlašovací stránce se zadá krátké
- * jméno (`demo`, `demo-fyzio`) a heslo „demo“. Neon Auth chce e-mail a heslo aspoň 8 znaků,
- * proto server (app/api/auth/[...path]/route.ts) tuto dvojici přeloží na skutečný demo účet
- * s fiktivními daty. Heslo demo účtů je jen v env `DEMO_PASSWORD`, v kódu není.
+ * Demo účty pro zájemce – jeden pro každou roli. Na přihlašovací stránce se zadá jméno
+ * `demo1`, `demo2` a heslo „demo“. Neon Auth chce e-mail a heslo aspoň 8 znaků, proto
+ * server (app/api/auth/[...path]/route.ts) dvojici přeloží na skutečný demo účet:
+ * skrytý technický e-mail (uživatel ho nevidí ani nezadává) a heslo z env `DEMO_PASSWORD`.
+ * Účty se zakládají samy (lib/demo-provision.ts): při buildu a pojistně při prvním přihlášení.
  * Role demo účtu je pevně daná jeho e-mailem, změnit ji nejde.
  */
 export const DEMO_PASSWORD_INPUT = "demo";
 
 export type DemoAccount = {
+  /** Přihlašovací jméno zobrazené na stránce přihlášení. */
   login: string;
+  /** Další jména pro tentýž účet (zpětná kompatibilita), na stránce se neukazují. */
+  aliases?: string[];
+  /** Skrytý technický e-mail účtu v Neon Auth. */
   email: string;
-  role: "provozovatel" | "fyzioterapeut";
+  role: "fyzioterapeut" | "provozovatel";
   label: string;
   description: string;
   /** Jméno fyzioterapeuta z PHYSIOS (lib/products.ts) – vidí jen objednávky přiřazené jemu. */
   physio?: string;
 };
 
+// Pořadí: demo1 = hlavní přihlašovaný uživatel (fyzioterapeut), poslední číslo = provozovatel.
+// Klient se nepřihlašuje (objednávka na /objednat je bez účtu), proto nemá číslo.
+// E-maily jsou ty, pod kterými demo účty v Neon Auth už mohly vzniknout.
 export const DEMO_ACCOUNTS: DemoAccount[] = [
   {
-    login: "demo",
-    email: "demo@fyzio-app-demo.cz",
-    role: "provozovatel",
-    label: "provozovatel",
-    description: "Administrace: všechny objednávky, kanály a metriky.",
-  },
-  {
-    login: "demo-fyzio",
+    login: "demo1",
     email: "demo-fyzio@fyzio-app-demo.cz",
     role: "fyzioterapeut",
     label: "fyzioterapeut",
     description: "Jen objednávky přiřazené fyzioterapeutce Mgr. Kláře Pohybové.",
     physio: "Mgr. Klára Pohybová",
   },
+  {
+    login: "demo2",
+    aliases: ["demo"],
+    email: "demo@fyzio-app-demo.cz",
+    role: "provozovatel",
+    label: "provozovatel",
+    description: "Administrace: všechny objednávky, kanály a metriky.",
+  },
 ];
 
-export const DEMO_LOGIN = DEMO_ACCOUNTS[0].login;
-export const DEMO_EMAIL = DEMO_ACCOUNTS[0].email;
+/** Demo účet provozovatele (admin). */
+export const DEMO_ADMIN = DEMO_ACCOUNTS.find((a) => a.role === "provozovatel")!;
+export const DEMO_EMAIL = DEMO_ADMIN.email;
 
 /** Demo účet podle e-mailu, nebo undefined. */
 export function demoAccountByEmail(email: string | null | undefined) {
@@ -44,10 +54,15 @@ export function demoAccountByEmail(email: string | null | undefined) {
   return DEMO_ACCOUNTS.find((a) => a.email === address);
 }
 
-/** `demo` / `demo` (a další demo jména) → e-mail demo účtu a `demoPassword`; bez `demoPassword` nebo jinak beze změny. */
+/** Demo účet podle přihlašovacího jména (`demo1`, `demo2`, alias `demo`), nebo undefined. */
+export function demoAccountByLogin(login: string | null | undefined) {
+  const name = (login ?? "").trim().toLowerCase();
+  return DEMO_ACCOUNTS.find((a) => a.login === name || a.aliases?.includes(name));
+}
+
+/** `demoN` / `demo` (i alias `demo` / `demo`) → e-mail demo účtu a `demoPassword`; bez `demoPassword` nebo jinak beze změny. */
 export function resolveDemoLogin(email: string, password: string, demoPassword: string | undefined) {
-  const login = email.trim().toLowerCase();
-  const account = DEMO_ACCOUNTS.find((a) => a.login === login);
+  const account = demoAccountByLogin(email);
   if (demoPassword && account && password === DEMO_PASSWORD_INPUT) {
     return { email: account.email, password: demoPassword };
   }
