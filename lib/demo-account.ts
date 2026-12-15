@@ -81,7 +81,7 @@ export function resolveDemoLogin(email: string, password: string, demoPassword: 
   return { email, password };
 }
 
-/** Ukázkové objednávky ze seed.sql mají id s tímto prefixem; ostatní jsou skutečné. */
+/** Ukázkové záznamy z lib/demo-seed.ts mají id s tímto prefixem; ostatní jsou skutečné. */
 export const DEMO_LEAD_ID_PREFIX = "00000000-0000-4000-8000-";
 
 export function isDemoLead(id: string) {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { and, desc, eq, type SQL } from "drizzle-orm";
+import { ResetDemoButton } from "@/components/reset-demo-button";
 import { SignOutButton } from "@/components/sign-out-button";
 import { requireStaff } from "@/lib/auth";
 import { canEditLead, displayName } from "@/lib/demo-account";
@@ -10,15 +11,15 @@ import { PAYMENT_PREFERENCES, PAYMENT_PREFERENCE_IDS, PHYSIO_STATUSES, PHYSIO_ST
 import { activePhysioNames, listPhysios } from "@/lib/physios";
 import { PRODUCTS, STATUSES, STATUS_IDS, URGENCIES, type Status } from "@/lib/products";
 import { feedback, leads, type Feedback, type Lead, type Physio } from "@/lib/schema";
-import { updateLead, updatePhysio } from "./actions";
+import { resetDemo, updateLead, updatePhysio } from "./actions";
 
 export const metadata: Metadata = { title: "Administrace – Fyzio hned" };
 
-type Filters = { stav?: string; kanal?: string };
+type Filters = { stav?: string; kanal?: string; demo?: string };
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<Filters> }) {
   const { user, physio } = await requireStaff();
-  const { stav, kanal } = await searchParams;
+  const { stav, kanal, demo } = await searchParams;
 
   // Fyzioterapeut vidí jen objednávky přiřazené jemu, admin vše.
   const mine = physio ? eq(leads.assignedPhysio, physio) : undefined;
@@ -58,6 +59,20 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <SignOutButton />
         </div>
       </div>
+
+      {!physio && (
+        <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-soft px-4 py-3 text-sm">
+          <span className="flex-1">
+            Demo po zkoušení vrátíte do výchozího stavu: smažou se objednávky a přihlášky a nahrají se znovu ukázková data
+            s daty k dnešku, včetně demo účtů.
+          </span>
+          <ResetDemoButton action={resetDemo} />
+        </div>
+      )}
+      {demo === "obnoveno" && <p className="mt-3 text-sm text-accent">Demo data jsou přegenerovaná, demo je ve výchozím stavu.</p>}
+      {demo === "castecne" && (
+        <p className="mt-3 text-sm text-red-700">Demo data jsou přegenerovaná jen zčásti (podrobnosti jsou v logu serveru).</p>
+      )}
 
       <section className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Leadů celkem" value={String(stats.total)} />

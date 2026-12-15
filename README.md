@@ -66,15 +66,16 @@ Klienti: samoplátci v bolesti. Nabídka: nezávislí fyzioterapeuti, v pilotu j
 - `lib/feedback.ts` + `lib/feedback-format.ts` – uložení zpětné vazby a issue na GitHubu; `components/feedback-*.tsx`, `components/after-order-question.tsx` – panel a otázka
 - `lib/schema.ts` + `migrations/NNN_*.sql` – tabulky `leads`, `feedback` a `physios`; `scripts/migrate.mjs` migrace spouští (na Vercelu při produkčním buildu)
 - `lib/auth.ts` – Neon Auth (`requireAdmin()` v administraci)
-- `seed.sql` – deset fiktivních objednávek (část přiřazená demo fyzioterapeutce), dvě odpovědi na otázku o rychlosti, dva aktivní fyzioterapeuti a tři přihlášky; nahrává se při buildu
+- `lib/demo-seed.ts` – výchozí ukázková data (dřív `seed.sql`): deset fiktivních objednávek (část přiřazená demo fyzioterapeutce), dvě odpovědi na otázku o rychlosti, dva aktivní fyzioterapeuti a tři přihlášky; nahrává se při buildu, data relativně k dnešku
+- `lib/demo-reset.ts` – „Přegenerovat demo data“ (smazání a nové nahrání výchozí sady, demo účty)
 - `lib/demo-account.ts` + `lib/demo-provision.ts` – demo účty po rolích a jejich automatické založení
 - `tests/` – `node --test`
 
-Vyzkoušení: každá role má vlastní demo účet (`lib/demo-account.ts`), na přihlašovací stránce jsou jako tlačítka „Vyzkoušet jako …“ s přihlašovacím jménem. Heslo je pro všechny `demo`. Server jméno přeloží na skrytý technický e-mail účtu a skutečné heslo z env `DEMO_PASSWORD`; uživatel e-mail nikdy nevidí ani nezadává. Role je pevně daná e-mailem účtu, změnit ji nejde. Demo účty jsou veřejný přístup: skutečné objednávky jen čtou, měnit smí jen ukázkové ze `seed.sql` (id s prefixem `00000000-0000-4000-8000-`); server jinou úpravu zamítne (`canEditLead`).
+Vyzkoušení: každá role má vlastní demo účet (`lib/demo-account.ts`), na přihlašovací stránce jsou jako tlačítka „Vyzkoušet jako …“ s přihlašovacím jménem. Heslo je pro všechny `demo`. Server jméno přeloží na skrytý technický e-mail účtu a skutečné heslo z env `DEMO_PASSWORD`; uživatel e-mail nikdy nevidí ani nezadává. Role je pevně daná e-mailem účtu, změnit ji nejde. Demo účty jsou veřejný přístup: skutečné objednávky jen čtou, měnit smí jen ukázkové z `lib/demo-seed.ts` (id s prefixem `00000000-0000-4000-8000-`); server jinou úpravu zamítne (`canEditLead`).
 
 | Jméno / heslo | Role | Co vidí |
 |---|---|---|
-| `fyzioterapeutka.klara` / `demo` | fyzioterapeut | fyzioterapeutka Mgr. Klára Pohybová: jen objednávky přiřazené jí (v `seed.sql` jich má pět), přiřazení měnit nemůže |
+| `fyzioterapeutka.klara` / `demo` | fyzioterapeut | fyzioterapeutka Mgr. Klára Pohybová: jen objednávky přiřazené jí (v ukázkových datech jich má pět), přiřazení měnit nemůže |
 | `provozovatel` / `demo` | provozovatel | celá administrace s fiktivními daty |
 | bez přihlášení | klient | `/objednat` |
 
@@ -84,7 +85,7 @@ Přihlašovací jméno je role + křestní jméno (malá písmena bez diakritiky
 
 Nic se neregistruje ani nespouští ručně. `npm run vercel-build` (na Vercelu jen produkční build) po migracích:
 
-1. `scripts/seed.mjs` nahraje `seed.sql` (idempotentně, `ON CONFLICT DO NOTHING`).
+1. `scripts/seed.mjs` nahraje výchozí data z `lib/demo-seed.ts` (idempotentně, `ON CONFLICT DO NOTHING`).
 2. `scripts/demo-accounts.mjs` zavolá `ensureDemoAccount` (`lib/demo-provision.ts`) pro každý demo účet:
    - podívá se do schématu `neon_auth` (stejná DB jako `DATABASE_URL`), jestli účet existuje;
    - chybí-li, zaregistruje ho oficiálně přes `POST <NEON_AUTH_BASE_URL>/sign-up/email` s hlavičkou `Origin` produkční adresy (`VERCEL_PROJECT_PRODUCTION_URL`, musí být v Neon Auth → trusted domains); heslo hashuje Neon Auth a projde i webhook `user.before_create` (demo e-maily povoluje vždy);

@@ -42,7 +42,7 @@ test("ostatní přihlášení i chybějící heslo demo účtu projdou beze změ
   assert.deepEqual(resolveDemoLogin("demo", "demo", ""), { email: "demo", password: "demo" });
 });
 
-test("fyzioterapeutka.klara je Mgr. Klára Pohybová ze seznamu fyzioterapeutů (má data v seed.sql)", () => {
+test("fyzioterapeutka.klara je Mgr. Klára Pohybová ze seznamu fyzioterapeutů (má data v lib/demo-seed.ts)", () => {
   const fyzio = demoAccountByLogin("fyzioterapeutka.klara")!;
   assert.equal(demoAccountByEmail(fyzio.email)?.role, "fyzioterapeut");
   assert.equal(fyzio.physio, fyzio.name);

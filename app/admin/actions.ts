@@ -2,8 +2,11 @@
 
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { requireAdmin, requireStaff } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { db, pool } from "@/lib/db";
+import { resetDemoAccounts, resetDemoData } from "@/lib/demo-reset";
 import { canEditLead } from "@/lib/demo-account";
 import { PHYSIO_STATUS_IDS, type PhysioStatus } from "@/lib/physio-format";
 import { activePhysioNames } from "@/lib/physios";
@@ -57,4 +60,35 @@ export async function updatePhysio(form: FormData) {
     .where(eq(physios.id, id));
 
   revalidatePath("/admin");
+}
+
+/**
+ * „Přegenerovat demo data“: smaže objednávky, přihlášky a odpovědi po objednávce a nahraje výchozí sadu
+ * (lib/demo-reset.ts), pak srovná demo účty všech rolí. Jen admin (i demo provozovatel).
+ */
+export async function resetDemo() {
+  await requireAdmin();
+  const client = await pool().connect();
+  let problems: string[] = [];
+  try {
+    const query = (sql: string, params?: unknown[]) => client.query(sql, params);
+    const { skipped } = await resetDemoData(query);
+    if (skipped.length) problems.push(`chybí tabulky ${skipped.join(", ")} (migrace)`);
+    const h = await headers();
+    const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+    const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+    problems = problems.concat(
+      await resetDemoAccounts({
+        password: process.env.DEMO_PASSWORD,
+        authBaseUrl: process.env.NEON_AUTH_BASE_URL,
+        origin: `${proto}://${host}`,
+        query,
+      }),
+    );
+  } finally {
+    client.release();
+  }
+  if (problems.length) console.warn(`přegenerování dema: ${problems.join("; ")}`);
+  revalidatePath("/admin");
+  redirect(problems.length ? "/admin?demo=castecne" : "/admin?demo=obnoveno");
 }
