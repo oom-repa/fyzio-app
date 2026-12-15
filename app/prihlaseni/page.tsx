@@ -33,29 +33,9 @@ export default function SignInPage() {
 
   return (
     <div className="mx-auto max-w-sm px-5 py-20">
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        <p className="eyebrow">Administrace</p>
-        <h1 className="font-serif text-3xl tracking-tight">Přihlášení</h1>
-        <div>
-          <label htmlFor="email" className="label">
-            E-mail nebo jméno
-          </label>
-          <input id="email" name="email" type="text" inputMode="email" autoCapitalize="none" required autoComplete="username" className="input" />
-        </div>
-        <div>
-          <label htmlFor="password" className="label">
-            Heslo
-          </label>
-          <input id="password" name="password" type="password" required autoComplete="current-password" className="input" />
-        </div>
-        {error && <p className="text-sm text-red-700">{error}</p>}
-        <button disabled={pending} className="btn-primary">
-          {pending ? "Přihlašuji…" : "Přihlásit"}
-        </button>
-      </form>
-
-      <section className="mt-10 border-t border-line pt-6">
-        <h2 className="font-semibold">Vyzkoušejte demo</h2>
+      <section>
+        <p className="eyebrow">Demo</p>
+        <h1 className="mt-2 font-serif text-3xl tracking-tight">Vyzkoušejte demo</h1>
         <p className="mt-1 text-sm text-muted">
           Každá role má vlastní účet s fiktivními daty. Jméno je u tlačítka, heslo je vždy „{DEMO_PASSWORD_INPUT}“.
         </p>
@@ -88,6 +68,25 @@ export default function SignInPage() {
           </li>
         </ul>
       </section>
+      <form onSubmit={submit} className="mt-10 flex flex-col gap-4 border-t border-line pt-6">
+        <h2 className="font-semibold">Přihlášení jménem a heslem</h2>
+        <div>
+          <label htmlFor="email" className="label">
+            E-mail nebo jméno
+          </label>
+          <input id="email" name="email" type="text" inputMode="email" autoCapitalize="none" required autoComplete="username" className="input" />
+        </div>
+        <div>
+          <label htmlFor="password" className="label">
+            Heslo
+          </label>
+          <input id="password" name="password" type="password" required autoComplete="current-password" className="input" />
+        </div>
+        {error && <p className="text-sm text-red-700">{error}</p>}
+        <button disabled={pending} className="btn-primary">
+          {pending ? "Přihlašuji…" : "Přihlásit"}
+        </button>
+      </form>
     </div>
   );
 }

@@ -19,16 +19,26 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/" className="font-serif text-xl tracking-tight">
               Fyzio <span className="text-accent">hned</span>
             </Link>
-            <Link href="/objednat" className="text-sm font-medium hover:text-accent">
-              Objednat sezení
-            </Link>
+            <nav className="flex items-center gap-4 text-sm font-medium">
+              <Link href="/prihlaseni" className="rounded-full border border-accent px-3 py-1.5 text-accent hover:bg-soft">
+                Vyzkoušet demo
+              </Link>
+              <Link href="/objednat" className="hidden hover:text-accent sm:inline">
+                Objednat sezení
+              </Link>
+            </nav>
           </div>
         </header>
         <main className="flex-1">{children}</main>
         <footer className="border-t border-line">
           <div className="mx-auto flex max-w-5xl flex-wrap justify-between gap-2 px-5 py-6 text-sm text-muted">
             <span>© {new Date().getFullYear()} Fyzio hned</span>
-            <span>Fyzioterapie bez čekání</span>
+            <span className="flex gap-4">
+              <span>Fyzioterapie bez čekání</span>
+              <Link href="/prihlaseni" className="hover:text-ink">
+                Vyzkoušet demo
+              </Link>
+            </span>
           </div>
         </footer>
         <FeedbackWidget />
