@@ -37,7 +37,10 @@ export default function SignInPage() {
         <p className="eyebrow">Demo</p>
         <h1 className="mt-2 font-serif text-3xl tracking-tight">Vyzkoušejte demo</h1>
         <p className="mt-1 text-sm text-muted">
-          Každá role má vlastní účet s fiktivními daty. Jméno je u tlačítka, heslo je vždy „{DEMO_PASSWORD_INPUT}“.
+          Každá role má vlastní účet s fiktivními daty. Jméno je u tlačítka, heslo je vždy „{DEMO_PASSWORD_INPUT}“.{" "}
+          <a href="/o-demu" className="underline hover:text-ink">
+            Co v demu funguje a jak ho předvést
+          </a>
         </p>
         <ul className="mt-4 space-y-3">
           {DEMO_ACCOUNTS.map((a) => (

@@ -33,13 +33,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <footer className="border-t border-line">
           <div className="mx-auto flex max-w-5xl flex-wrap justify-between gap-2 px-5 py-6 text-sm text-muted">
             <span>© {new Date().getFullYear()} Fyzio hned</span>
-            <span className="flex gap-4">
+            <span className="flex flex-wrap gap-x-4 gap-y-1">
               <span>Fyzioterapie bez čekání</span>
               <Link href="/pro-fyzioterapeuty" className="hover:text-ink">
                 Jsem fyzioterapeut
               </Link>
               <Link href="/prihlaseni" className="hover:text-ink">
                 Vyzkoušet demo
+              </Link>
+              <Link href="/o-demu" className="hover:text-ink">
+                O tomto demu
               </Link>
             </span>
           </div>

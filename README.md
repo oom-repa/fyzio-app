@@ -49,6 +49,42 @@ Klienti: samoplátci v bolesti. Nabídka: nezávislí fyzioterapeuti, v pilotu j
 - Rozhoduje, jestli prototyp ukáže podnikatelský potenciál nápadu.
 - Repo je veřejné: žádná tajemství, v seedu jen vymyšlená data.
 
+## Demo
+
+Stejný text je v appce na stránce `/o-demu` („O tomto demu“, odkaz z přihlašovací stránky, patičky i administrace); při změně upravit obojí.
+
+Fyzio hned propojuje lidi v bolesti s nezávislými fyzioterapeuty, kteří mají volno ještě tento týden. Klient vyplní krátkou objednávku, provozovatel ji předá fyzioterapeutovi a ten se klientovi ozve. Terapie, platba i domluva termínu probíhají mimo appku. Všechna jména, kontakty a objednávky v demu jsou vymyšlené.
+
+**Role:** klient (bez přihlášení, úvodní stránka a objednávka), fyzioterapeutka Klára (`fyzioterapeutka.klara` / `demo`, jen objednávky přiřazené jí), provozovatel (`provozovatel` / `demo`, celá administrace), fyzioterapeut, který se chce přidat (bez přihlášení, stránka „Jsem fyzioterapeut“).
+
+**Opravdu funguje**
+- Objednávka sezení nebo balíčku na `/objednat` se opravdu uloží a hned je vidět v administraci.
+- Kanál, odkud člověk přišel (`?ref=…`, `utm_source`, `utm_campaign`), se zapamatuje a ukáže u objednávky i v metrikách.
+- Administrace provozovatele: metriky, rozpad podle kanálu, filtry, změna stavu, přiřazení fyzioterapeuta, spokojenost, „koupil balíček“ a poznámka.
+- Pohled fyzioterapeutky: vidí jen objednávky přiřazené jí a může u nich měnit stav.
+- Stránka „Jsem fyzioterapeut“: přihláška se uloží, provozovatel ji vidí v administraci, může ji schválit a pak terapeuta přiřazovat k objednávkám.
+- Zpětná vazba (tlačítko vpravo dole) a otázka po objednávce se ukládají a jsou vidět v administraci.
+- Tlačítko „Přegenerovat demo data“ vrátí demo do výchozího stavu.
+
+**Simulované nebo chybí**
+- Nikde se neplatí. Ceny jsou ukázkové, platba by probíhala až na místě u fyzioterapeuta.
+- Neposílají se e-maily ani SMS. Potvrzení objednávky je jen na obrazovce a fyzioterapeut v demu nikomu nevolá.
+- Termíny se nerezervují v kalendáři, domlouvají se telefonicky mimo appku.
+- Přiřazení objednávky k fyzioterapeutovi dělá provozovatel ručně, automatické párování není.
+- Klienti nemají účty. Fyzioterapeut má účet jen v demu (Klára), přihlášení terapeuti účet nedostávají.
+- Podmínky platby pro fyzioterapeuty nejsou stanovené, stránka „Jsem fyzioterapeut“ jen zjišťuje, co by jim vyhovovalo.
+
+**Ukázka za pět minut**
+1. *Objednávka jako klient:* otevřete úvodní stránku s `?ref=prezentace`, klikněte na „Objednat sezení“ a vyplňte formulář. Uvidíte potvrzení a otázku na rychlost a cenu.
+2. *Administrace provozovatele:* „Vyzkoušet demo“ → „Vyzkoušet jako Provozovatel“. Nová objednávka je nahoře s kanálem „prezentace“. Přiřaďte ji Mgr. Kláře Pohybové a změňte stav na „Kontaktováno“.
+3. *Pohled fyzioterapeutky:* odhlaste se a zvolte „Vyzkoušet jako Fyzioterapeutka Klára“. Vidí jen svoje objednávky, včetně té právě přiřazené.
+4. *Strana nabídky:* na stránce „Jsem fyzioterapeut“ (odkaz v patičce) vyplňte přihlášku. Jako provozovatel ji najdete v sekci „Fyzioterapeuti a přihlášky“; po nastavení „Aktivní“ jde terapeuta přiřazovat k objednávkám.
+5. *Úklid:* v administraci provozovatele klikněte na „Přegenerovat demo data“.
+
+### Přegenerování demo dat
+
+Tlačítko „Přegenerovat demo data“ (administrace provozovatele a `/o-demu` po přihlášení provozovatele) po potvrzení v jedné transakci smaže objednávky, přihlášky fyzioterapeutů a odpovědi na otázku po objednávce, nahraje výchozí sadu z `lib/demo-seed.ts` (data relativně k dnešku) a znovu založí nebo opraví demo účty všech rolí (`lib/demo-reset.ts`). Hlášení ze zpětné vazby (chyba / nápad / dojem) zůstávají. Automatické testy (`tests/`) databázi nepoužívají, takže po sobě nic nenechávají; test hlídá, že výchozí sada neobsahuje testovací zbytky.
+
 ## Jak to funguje
 
 - `/` – landing s nabídkou. Parametr `?ref=`, `utm_source` nebo `utm_campaign` uloží `proxy.ts` do cookie (30 dní).

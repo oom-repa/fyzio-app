@@ -55,6 +55,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {physio && <p className="mt-1 text-sm text-muted">{physio} · vidíte jen objednávky přiřazené vám</p>}
         </div>
         <div className="flex gap-4 text-sm text-muted">
+          <a href="/o-demu" className="hover:text-ink">
+            O tomto demu
+          </a>
           <span>{displayName(user.email)}</span>
           <SignOutButton />
         </div>
