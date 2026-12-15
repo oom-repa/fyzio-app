@@ -6,9 +6,11 @@ import { canEditLead, displayName } from "@/lib/demo-account";
 import { db } from "@/lib/db";
 import { FEEDBACK_KINDS, RATING_LABELS, ratingEmoji } from "@/lib/feedback-format";
 import { formatPercent, summarize } from "@/lib/metrics";
-import { PHYSIOS, PRODUCTS, STATUSES, STATUS_IDS, URGENCIES, type Status } from "@/lib/products";
-import { feedback, leads, type Feedback, type Lead } from "@/lib/schema";
-import { updateLead } from "./actions";
+import { PAYMENT_PREFERENCES, PAYMENT_PREFERENCE_IDS, PHYSIO_STATUSES, PHYSIO_STATUS_IDS, summarizePhysios } from "@/lib/physio-format";
+import { activePhysioNames, listPhysios } from "@/lib/physios";
+import { PRODUCTS, STATUSES, STATUS_IDS, URGENCIES, type Status } from "@/lib/products";
+import { feedback, leads, type Feedback, type Lead, type Physio } from "@/lib/schema";
+import { updateLead, updatePhysio } from "./actions";
 
 export const metadata: Metadata = { title: "Administrace – Fyzio hned" };
 
@@ -37,6 +39,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const thumbsUp = answers.filter((a) => a.rating === "nahoru").length;
   const thumbsDown = answers.filter((a) => a.rating === "dolu").length;
   const recentFeedback = await db().select().from(feedback).orderBy(desc(feedback.createdAt)).limit(20);
+
+  // Fyzioterapeuti: aktivní pro přiřazení, přihlášky jen pro admina.
+  const physioNames = physio ? [] : await activePhysioNames();
+  const physioList = physio ? { rows: [], available: true } : await listPhysios();
+  const physioStats = summarizePhysios(physioList.rows);
 
   return (
     <div className="mx-auto max-w-5xl px-5 py-10">
@@ -141,9 +148,47 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <p className="mt-4 text-sm text-muted">Zobrazeno: {shown.length}</p>
       <ul className="mt-3 space-y-4">
         {shown.map((lead) => (
-          <LeadCard key={lead.id} lead={lead} physio={physio} editable={canEditLead(user.email, lead.id)} answer={answerByLead.get(lead.id)} />
+          <LeadCard
+            key={lead.id}
+            lead={lead}
+            physio={physio}
+            physioNames={physioNames}
+            editable={canEditLead(user.email, lead.id)}
+            answer={answerByLead.get(lead.id)}
+          />
         ))}
       </ul>
+
+      {!physio && (
+        <section className="mt-12" id="fyzioterapeuti">
+          <h2 className="font-serif text-2xl tracking-tight">Fyzioterapeuti a přihlášky</h2>
+          <p className="mt-1 text-sm text-muted">
+            Přihlášky ze stránky <a href="/pro-fyzioterapeuty" className="underline hover:text-accent">Jsem fyzioterapeut</a>.
+            Aktivní fyzioterapeuty jde přiřazovat k objednávkám.
+          </p>
+          {!physioList.available && (
+            <p className="mt-3 rounded-lg bg-soft px-4 py-3 text-sm">
+              Tabulka fyzioterapeutů na tomhle prostředí zatím není (migrace proběhne při produkčním nasazení). K přiřazení se
+              zatím nabízejí ukázkoví fyzioterapeuti.
+            </p>
+          )}
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Stat label="Přihlášek celkem" value={String(physioStats.total)} hint={`${physioStats.newApplications} nových`} />
+            <Stat label="Aktivních" value={String(physioStats.active)} hint={`kapacita ${physioStats.activeCapacity} klientů / týden`} />
+            {PAYMENT_PREFERENCE_IDS.filter((id) => id !== "nevim").map((id) => (
+              <Stat key={id} label={`Chce: ${PAYMENT_PREFERENCES[id].label.toLowerCase()}`} value={String(physioStats.byPreference[id])} />
+            ))}
+          </div>
+          <ul className="mt-4 space-y-3">
+            {physioList.rows.map((p) => (
+              <PhysioCard key={p.id} physio={p} editable={canEditLead(user.email, p.id)} />
+            ))}
+            {physioList.available && physioList.rows.length === 0 && (
+              <li className="text-sm text-muted">Zatím žádné přihlášky.</li>
+            )}
+          </ul>
+        </section>
+      )}
 
       <section className="mt-12">
         <h2 className="font-serif text-2xl tracking-tight">Zpětná vazba</h2>
@@ -187,7 +232,21 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
-function LeadCard({ lead, physio, editable, answer }: { lead: Lead; physio: string | null; editable: boolean; answer?: Feedback }) {
+function LeadCard({
+  lead,
+  physio,
+  physioNames,
+  editable,
+  answer,
+}: {
+  lead: Lead;
+  physio: string | null;
+  physioNames: string[];
+  editable: boolean;
+  answer?: Feedback;
+}) {
+  // Přiřazený fyzioterapeut zůstane ve výběru, i když už není aktivní.
+  const options = lead.assignedPhysio && !physioNames.includes(lead.assignedPhysio) ? [...physioNames, lead.assignedPhysio] : physioNames;
   const bought = lead.boughtPackage == null ? "" : lead.boughtPackage ? "ano" : "ne";
 
   return (
@@ -251,7 +310,7 @@ function LeadCard({ lead, physio, editable, answer }: { lead: Lead; physio: stri
             className="input py-2 text-sm"
           >
             <option value="">Nepřiřazeno</option>
-            {PHYSIOS.map((p) => (
+            {options.map((p) => (
               <option key={p}>{p}</option>
             ))}
           </select>
@@ -283,6 +342,54 @@ function LeadCard({ lead, physio, editable, answer }: { lead: Lead; physio: stri
         <div className="sm:col-span-2 lg:col-span-5">
           <label className="label text-xs">Interní poznámka</label>
           <textarea name="notes" rows={2} defaultValue={lead.notes ?? ""} className="input text-sm" />
+        </div>
+      </form>
+    </li>
+  );
+}
+
+function PhysioCard({ physio, editable }: { physio: Physio; editable: boolean }) {
+  return (
+    <li className="card p-5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="font-semibold">{physio.name}</h3>
+          <p className="text-sm text-muted">
+            {physio.location} · přihláška {physio.createdAt.toLocaleString("cs-CZ", { timeZone: "Europe/Prague" })}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs">
+          <span className="rounded-full bg-soft px-3 py-1 font-medium">kanál: {physio.channel ?? "–"}</span>
+          <span className="rounded-full bg-ink px-3 py-1 font-medium text-white">{PHYSIO_STATUSES[physio.status] ?? physio.status}</span>
+        </div>
+      </div>
+      <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+        <Info label="E-mail" value={<a href={`mailto:${physio.email}`}>{physio.email}</a>} />
+        <Info label="Telefon" value={<a href={`tel:${physio.phone}`}>{physio.phone}</a>} />
+        <Info label="Kapacita" value={physio.capacityPerWeek ? `${physio.capacityPerWeek} klientů týdně` : "neuvedeno"} />
+        <Info label="Preferovaná platba" value={PAYMENT_PREFERENCES[physio.paymentPreference]?.label ?? physio.paymentPreference} />
+        <Info label="Kolik by platil/a (vlastními slovy)" value={physio.willingToPay ?? <span className="text-muted">neuvedeno</span>} wide />
+      </dl>
+      <form action={updatePhysio} className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-4">
+        <input type="hidden" name="id" value={physio.id} />
+        <div>
+          <label className="label text-xs">Stav</label>
+          <select name="status" defaultValue={physio.status} className="input py-2 text-sm">
+            {PHYSIO_STATUS_IDS.map((s) => (
+              <option key={s} value={s}>
+                {PHYSIO_STATUSES[s]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="sm:col-span-2">
+          <label className="label text-xs">Poznámka</label>
+          <input name="note" defaultValue={physio.note ?? ""} className="input py-2 text-sm" />
+        </div>
+        <div className="flex items-end">
+          <button disabled={!editable} title={editable ? undefined : "Demo účet skutečné přihlášky jen čte"} className="btn-primary w-full py-2.5">
+            Uložit
+          </button>
         </div>
       </form>
     </li>

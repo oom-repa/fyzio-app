@@ -35,6 +35,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <span>© {new Date().getFullYear()} Fyzio hned</span>
             <span className="flex gap-4">
               <span>Fyzioterapie bez čekání</span>
+              <Link href="/pro-fyzioterapeuty" className="hover:text-ink">
+                Jsem fyzioterapeut
+              </Link>
               <Link href="/prihlaseni" className="hover:text-ink">
                 Vyzkoušet demo
               </Link>

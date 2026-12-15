@@ -107,6 +107,18 @@ export default function Home() {
           Objednat sezení
         </Link>
       </section>
+
+      <section className="border-t border-line bg-soft">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-5 py-10">
+          <div>
+            <p className="eyebrow">Jste fyzioterapeut/ka?</p>
+            <p className="mt-2 max-w-xl text-muted">Máte volné kapacity a chcete nové klienty? Přidejte se do pilotu.</p>
+          </div>
+          <Link href="/pro-fyzioterapeuty" className="btn">
+            Jsem fyzioterapeut
+          </Link>
+        </div>
+      </section>
     </>
   );
 }

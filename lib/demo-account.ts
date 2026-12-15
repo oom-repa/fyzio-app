@@ -22,7 +22,7 @@ export type DemoAccount = {
   /** Role a křestní jméno pro tlačítko „Vyzkoušet jako …“. */
   label: string;
   description: string;
-  /** Jméno fyzioterapeuta z PHYSIOS (lib/products.ts) – vidí jen objednávky přiřazené jemu. */
+  /** Jméno fyzioterapeuta z tabulky physios (ukázkový v seedu) – vidí jen objednávky přiřazené jemu. */
   physio?: string;
 };
 
