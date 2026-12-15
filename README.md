@@ -49,30 +49,69 @@ Klienti: samoplátci v bolesti. Nabídka: nezávislí fyzioterapeuti, v pilotu j
 - Rozhoduje, jestli prototyp ukáže podnikatelský potenciál nápadu.
 - Repo je veřejné: žádná tajemství, v seedu jen vymyšlená data.
 
+## Demo
+
+Stejný text je v appce na stránce `/o-demu` („O tomto demu“, odkaz z přihlašovací stránky, patičky i administrace); při změně upravit obojí.
+
+Fyzio hned propojuje lidi v bolesti s nezávislými fyzioterapeuty, kteří mají volno ještě tento týden. Klient vyplní krátkou objednávku, provozovatel ji předá fyzioterapeutovi a ten se klientovi ozve. Terapie, platba i domluva termínu probíhají mimo appku. Všechna jména, kontakty a objednávky v demu jsou vymyšlené.
+
+**Role:** klient (bez přihlášení, úvodní stránka a objednávka), fyzioterapeutka Klára (`fyzioterapeutka.klara` / `demo`, jen objednávky přiřazené jí), provozovatel (`provozovatel` / `demo`, celá administrace), fyzioterapeut, který se chce přidat (bez přihlášení, stránka „Jsem fyzioterapeut“).
+
+**Opravdu funguje**
+- Objednávka sezení nebo balíčku na `/objednat` se opravdu uloží a hned je vidět v administraci.
+- Kanál, odkud člověk přišel (`?ref=…`, `utm_source`, `utm_campaign`), se zapamatuje a ukáže u objednávky i v metrikách.
+- Administrace provozovatele: metriky, rozpad podle kanálu, filtry, změna stavu, přiřazení fyzioterapeuta, spokojenost, „koupil balíček“ a poznámka.
+- Pohled fyzioterapeutky: vidí jen objednávky přiřazené jí a může u nich měnit stav.
+- Stránka „Jsem fyzioterapeut“: přihláška se uloží, provozovatel ji vidí v administraci, může ji schválit a pak terapeuta přiřazovat k objednávkám.
+- Zpětná vazba (tlačítko vpravo dole) a otázka po objednávce se ukládají a jsou vidět v administraci.
+- Tlačítko „Přegenerovat demo data“ vrátí demo do výchozího stavu.
+
+**Simulované nebo chybí**
+- Nikde se neplatí. Ceny jsou ukázkové, platba by probíhala až na místě u fyzioterapeuta.
+- Neposílají se e-maily ani SMS. Potvrzení objednávky je jen na obrazovce a fyzioterapeut v demu nikomu nevolá.
+- Termíny se nerezervují v kalendáři, domlouvají se telefonicky mimo appku.
+- Přiřazení objednávky k fyzioterapeutovi dělá provozovatel ručně, automatické párování není.
+- Klienti nemají účty. Fyzioterapeut má účet jen v demu (Klára), přihlášení terapeuti účet nedostávají.
+- Podmínky platby pro fyzioterapeuty nejsou stanovené, stránka „Jsem fyzioterapeut“ jen zjišťuje, co by jim vyhovovalo.
+
+**Ukázka za pět minut**
+1. *Objednávka jako klient:* otevřete úvodní stránku s `?ref=prezentace`, klikněte na „Objednat sezení“ a vyplňte formulář. Uvidíte potvrzení a otázku na rychlost a cenu.
+2. *Administrace provozovatele:* „Vyzkoušet demo“ → „Vyzkoušet jako Provozovatel“. Nová objednávka je nahoře s kanálem „prezentace“. Přiřaďte ji Mgr. Kláře Pohybové a změňte stav na „Kontaktováno“.
+3. *Pohled fyzioterapeutky:* odhlaste se a zvolte „Vyzkoušet jako Fyzioterapeutka Klára“. Vidí jen svoje objednávky, včetně té právě přiřazené.
+4. *Strana nabídky:* na stránce „Jsem fyzioterapeut“ (odkaz v patičce) vyplňte přihlášku. Jako provozovatel ji najdete v sekci „Fyzioterapeuti a přihlášky“; po nastavení „Aktivní“ jde terapeuta přiřazovat k objednávkám.
+5. *Úklid:* v administraci provozovatele klikněte na „Přegenerovat demo data“.
+
+### Přegenerování demo dat
+
+Tlačítko „Přegenerovat demo data“ (administrace provozovatele a `/o-demu` po přihlášení provozovatele) po potvrzení v jedné transakci smaže objednávky, přihlášky fyzioterapeutů a odpovědi na otázku po objednávce, nahraje výchozí sadu z `lib/demo-seed.ts` (data relativně k dnešku) a znovu založí nebo opraví demo účty všech rolí (`lib/demo-reset.ts`). Hlášení ze zpětné vazby (chyba / nápad / dojem) zůstávají. Automatické testy (`tests/`) databázi nepoužívají, takže po sobě nic nenechávají; test hlídá, že výchozí sada neobsahuje testovací zbytky.
+
 ## Jak to funguje
 
 - `/` – landing s nabídkou. Parametr `?ref=`, `utm_source` nebo `utm_campaign` uloží `proxy.ts` do cookie (30 dní).
 - `/objednat` – objednávka (sezení / balíček, kontakt, co bolí, jak dlouho, akutnost, oblast, časy). Server action `app/objednat/actions.ts` uloží lead s kanálem z cookie (jinak `direct`).
 - `/hotovo` – potvrzení. Žádný e-mail se neposílá.
-- `/admin` – po přihlášení (`/prihlaseni`): metriky, rozpad podle kanálu, filtr, úprava stavu, přiřazení fyzioterapeuta, poznámka, spokojenost a „koupil balíček“; u objednávky odpověď na otázku o rychlosti a ceně, dole posledních 20 zpětných vazeb.
+- `/pro-fyzioterapeuty` – strana nabídky („Jsem fyzioterapeut“): co terapeut získá, varianty platby (poplatek za předaného klienta / měsíční paušál, bez konkrétních částek) a přihláška (jméno, kontakt, lokalita, kapacita týdně, preferovaná varianta, kolik by platil vlastními slovy). Server action `app/pro-fyzioterapeuty/actions.ts` uloží přihlášku do tabulky `physios` s kanálem z cookie.
+- `/admin` – po přihlášení (`/prihlaseni`): metriky, rozpad podle kanálu, filtr, úprava stavu, přiřazení fyzioterapeuta (aktivní z tabulky `physios`), poznámka, spokojenost a „koupil balíček“; provozovatel vidí i sekci „Fyzioterapeuti a přihlášky“ (souhrn podle preferované platby, stav přihlášky Nová / Aktivní / Odmítnuto); u objednávky odpověď na otázku o rychlosti a ceně, dole posledních 20 zpětných vazeb.
 - Zpětná vazba: tlačítko vpravo dole na každé stránce včetně administrace (Chyba / Nápad / Dojem, diktování, nepovinné „Kdo jste“), na `/hotovo` otázka „Do kdy termín potřebujete a kolik byste dali za termín do 48 hodin?“ (palec + věta, jednou za návštěvu). `POST /api/feedback` uloží do tabulky `feedback` s kanálem z cookie, ID objednávky (ne popis potíží), účtem, rolí, verzí (commit), prohlížečem, oknem a poslední chybou z konzole; s `FEEDBACK_GITHUB_TOKEN` založí i issue v `FEEDBACK_GITHUB_REPO` (výchozí `oom-repa/zpetna-vazba`) se štítkem `fyzio-app`. Osobní odkaz `?od=jmeno` se uloží do cookie a přidá ke zpětné vazbě.
 
 ## Struktura
 
-- `lib/products.ts` – nabídka, ceny, stavy, číselníky, seznam fyzioterapeutů a čtení kanálu z URL (vše na jednom místě)
+- `lib/products.ts` – nabídka, ceny, stavy, číselníky a čtení kanálu z URL (vše na jednom místě)
+- `lib/physio-format.ts` + `lib/physios.ts` – fyzioterapeuti: stavy přihlášky, varianty platby, souhrn; čtení z DB (dokud na prostředí chybí migrace `003_physios.sql`, nabídne ukázková jména)
 - `lib/metrics.ts` – souhrn pro administraci
 - `lib/feedback.ts` + `lib/feedback-format.ts` – uložení zpětné vazby a issue na GitHubu; `components/feedback-*.tsx`, `components/after-order-question.tsx` – panel a otázka
-- `lib/schema.ts` + `migrations/NNN_*.sql` – tabulky `leads` a `feedback`; `scripts/migrate.mjs` migrace spouští (na Vercelu při produkčním buildu)
+- `lib/schema.ts` + `migrations/NNN_*.sql` – tabulky `leads`, `feedback` a `physios`; `scripts/migrate.mjs` migrace spouští (na Vercelu při produkčním buildu)
 - `lib/auth.ts` – Neon Auth (`requireAdmin()` v administraci)
-- `seed.sql` – deset fiktivních objednávek (část přiřazená demo fyzioterapeutce) a dvě odpovědi na otázku o rychlosti; nahrává se při buildu
+- `lib/demo-seed.ts` – výchozí ukázková data (dřív `seed.sql`): deset fiktivních objednávek (část přiřazená demo fyzioterapeutce), dvě odpovědi na otázku o rychlosti, dva aktivní fyzioterapeuti a tři přihlášky; nahrává se při buildu, data relativně k dnešku
+- `lib/demo-reset.ts` – „Přegenerovat demo data“ (smazání a nové nahrání výchozí sady, demo účty)
 - `lib/demo-account.ts` + `lib/demo-provision.ts` – demo účty po rolích a jejich automatické založení
 - `tests/` – `node --test`
 
-Vyzkoušení: každá role má vlastní demo účet (`lib/demo-account.ts`), na přihlašovací stránce jsou jako tlačítka „Vyzkoušet jako …“ s přihlašovacím jménem. Heslo je pro všechny `demo`. Server jméno přeloží na skrytý technický e-mail účtu a skutečné heslo z env `DEMO_PASSWORD`; uživatel e-mail nikdy nevidí ani nezadává. Role je pevně daná e-mailem účtu, změnit ji nejde. Demo účty jsou veřejný přístup: skutečné objednávky jen čtou, měnit smí jen ukázkové ze `seed.sql` (id s prefixem `00000000-0000-4000-8000-`); server jinou úpravu zamítne (`canEditLead`).
+Vyzkoušení: každá role má vlastní demo účet (`lib/demo-account.ts`), na přihlašovací stránce jsou jako tlačítka „Vyzkoušet jako …“ s přihlašovacím jménem. Heslo je pro všechny `demo`. Server jméno přeloží na skrytý technický e-mail účtu a skutečné heslo z env `DEMO_PASSWORD`; uživatel e-mail nikdy nevidí ani nezadává. Role je pevně daná e-mailem účtu, změnit ji nejde. Demo účty jsou veřejný přístup: skutečné objednávky jen čtou, měnit smí jen ukázkové z `lib/demo-seed.ts` (id s prefixem `00000000-0000-4000-8000-`); server jinou úpravu zamítne (`canEditLead`).
 
 | Jméno / heslo | Role | Co vidí |
 |---|---|---|
-| `fyzioterapeutka.klara` / `demo` | fyzioterapeut | fyzioterapeutka Mgr. Klára Pohybová: jen objednávky přiřazené jí (v `seed.sql` jich má pět), přiřazení měnit nemůže |
+| `fyzioterapeutka.klara` / `demo` | fyzioterapeut | fyzioterapeutka Mgr. Klára Pohybová: jen objednávky přiřazené jí (v ukázkových datech jich má pět), přiřazení měnit nemůže |
 | `provozovatel` / `demo` | provozovatel | celá administrace s fiktivními daty |
 | bez přihlášení | klient | `/objednat` |
 
@@ -82,7 +121,7 @@ Přihlašovací jméno je role + křestní jméno (malá písmena bez diakritiky
 
 Nic se neregistruje ani nespouští ručně. `npm run vercel-build` (na Vercelu jen produkční build) po migracích:
 
-1. `scripts/seed.mjs` nahraje `seed.sql` (idempotentně, `ON CONFLICT DO NOTHING`).
+1. `scripts/seed.mjs` nahraje výchozí data z `lib/demo-seed.ts` (idempotentně, `ON CONFLICT DO NOTHING`).
 2. `scripts/demo-accounts.mjs` zavolá `ensureDemoAccount` (`lib/demo-provision.ts`) pro každý demo účet:
    - podívá se do schématu `neon_auth` (stejná DB jako `DATABASE_URL`), jestli účet existuje;
    - chybí-li, zaregistruje ho oficiálně přes `POST <NEON_AUTH_BASE_URL>/sign-up/email` s hlavičkou `Origin` produkční adresy (`VERCEL_PROJECT_PRODUCTION_URL`, musí být v Neon Auth → trusted domains); heslo hashuje Neon Auth a projde i webhook `user.before_create` (demo e-maily povoluje vždy);

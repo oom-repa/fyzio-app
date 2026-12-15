@@ -22,7 +22,7 @@ export type DemoAccount = {
   /** Role a křestní jméno pro tlačítko „Vyzkoušet jako …“. */
   label: string;
   description: string;
-  /** Jméno fyzioterapeuta z PHYSIOS (lib/products.ts) – vidí jen objednávky přiřazené jemu. */
+  /** Jméno fyzioterapeuta z tabulky physios (ukázkový v seedu) – vidí jen objednávky přiřazené jemu. */
   physio?: string;
 };
 
@@ -81,7 +81,7 @@ export function resolveDemoLogin(email: string, password: string, demoPassword: 
   return { email, password };
 }
 
-/** Ukázkové objednávky ze seed.sql mají id s tímto prefixem; ostatní jsou skutečné. */
+/** Ukázkové záznamy z lib/demo-seed.ts mají id s tímto prefixem; ostatní jsou skutečné. */
 export const DEMO_LEAD_ID_PREFIX = "00000000-0000-4000-8000-";
 
 export function isDemoLead(id: string) {

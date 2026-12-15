@@ -1,5 +1,6 @@
 import { boolean, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { FeedbackKind, Rating } from "./feedback-format";
+import type { PaymentPreference, PhysioStatus } from "./physio-format";
 import type { ProductId, Status, Urgency } from "./products";
 
 // Zrcadlí migrations/*.sql – tabulky se zakládají migracemi, ne Drizzlem.
@@ -48,3 +49,20 @@ export const feedback = pgTable("feedback", {
 });
 
 export type Feedback = typeof feedback.$inferSelect;
+
+export const physios = pgTable("physios", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  status: text("status").$type<PhysioStatus>().notNull().default("prihlaska"),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone").notNull(),
+  location: text("location").notNull(),
+  capacityPerWeek: integer("capacity_per_week"),
+  paymentPreference: text("payment_preference").$type<PaymentPreference>().notNull(),
+  willingToPay: text("willing_to_pay"),
+  note: text("note"),
+  channel: text("channel"),
+});
+
+export type Physio = typeof physios.$inferSelect;

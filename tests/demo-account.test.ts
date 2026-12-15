@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEMO_ACCOUNTS, DEMO_EMAIL, canEditLead, demoAccountByEmail, demoAccountByLogin, displayName, resolveDemoLogin } from "../lib/demo-account.ts";
-import { PHYSIOS } from "../lib/products.ts";
+import { FALLBACK_PHYSIOS } from "../lib/physio-format.ts";
 import { isEmailAllowed } from "../lib/allowed-emails.ts";
 
 test("personalizovaná jména v pořadí rolí, provozovatel je poslední", () => {
@@ -42,11 +42,11 @@ test("ostatní přihlášení i chybějící heslo demo účtu projdou beze změ
   assert.deepEqual(resolveDemoLogin("demo", "demo", ""), { email: "demo", password: "demo" });
 });
 
-test("fyzioterapeutka.klara je Mgr. Klára Pohybová ze seznamu fyzioterapeutů (má data v seed.sql)", () => {
+test("fyzioterapeutka.klara je Mgr. Klára Pohybová ze seznamu fyzioterapeutů (má data v lib/demo-seed.ts)", () => {
   const fyzio = demoAccountByLogin("fyzioterapeutka.klara")!;
   assert.equal(demoAccountByEmail(fyzio.email)?.role, "fyzioterapeut");
   assert.equal(fyzio.physio, fyzio.name);
-  assert.ok(PHYSIOS.includes(fyzio.physio!));
+  assert.ok(FALLBACK_PHYSIOS.includes(fyzio.physio!));
 });
 
 test("v appce se u demo účtu ukazuje jméno, ne technický e-mail", () => {

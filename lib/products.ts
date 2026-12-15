@@ -47,8 +47,7 @@ export const URGENCY_IDS = Object.keys(URGENCIES) as Urgency[];
 
 export const DURATIONS = ["Pár dní", "1–4 týdny", "1–6 měsíců", "Déle než půl roku"];
 
-// Fyzioterapeuti v pilotu (fiktivní jména) – admin je přiřazuje k leadům.
-export const PHYSIOS = ["Mgr. Klára Pohybová", "Bc. Tomáš Páteřný"];
+// Fyzioterapeuti jsou v databázi (tabulka physios, lib/physios.ts), číselníky v lib/physio-format.ts.
 
 export const CHANNEL_COOKIE = "fyzio_channel";
 
