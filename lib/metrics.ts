@@ -40,5 +40,8 @@ function ratio(part: number, whole: number) {
 }
 
 export function formatPercent(value: number | null) {
-  return value == null ? "–" : `${Math.round(value * 100)} %`;
+  if (value == null) return "–";
+  const percent = value * 100;
+  // Malé konverze (z návštěv) s desetinou, ať 0,5 % není „0 %“.
+  return `${percent > 0 && percent < 10 ? percent.toLocaleString("cs-CZ", { maximumFractionDigits: 1 }) : Math.round(percent)} %`;
 }

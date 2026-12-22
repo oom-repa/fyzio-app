@@ -19,6 +19,7 @@ export async function submitLead(_prev: string | null, form: FormData): Promise<
   if (!URGENCY_IDS.includes(urgency)) return "Vyberte prosím, jak akutní potíže jsou.";
   if (REQUIRED.some((key) => !value(key))) return "Vyplňte prosím všechna povinná pole.";
   if (!value("email").includes("@")) return "Zkontrolujte prosím e-mail.";
+  if (value("consent") !== "ano") return "Bez souhlasu se zpracováním údajů poptávku nemůžeme přijmout.";
 
   const jar = await cookies();
   const channel = jar.get(CHANNEL_COOKIE)?.value || "direct";

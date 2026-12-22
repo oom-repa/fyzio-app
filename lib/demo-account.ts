@@ -81,17 +81,5 @@ export function resolveDemoLogin(email: string, password: string, demoPassword: 
   return { email, password };
 }
 
-/** Ukázkové záznamy z lib/demo-seed.ts mají id s tímto prefixem; ostatní jsou skutečné. */
+/** Ukázkové záznamy z lib/demo-seed.ts mají id s tímto prefixem. */
 export const DEMO_LEAD_ID_PREFIX = "00000000-0000-4000-8000-";
-
-export function isDemoLead(id: string) {
-  return id.toLowerCase().startsWith(DEMO_LEAD_ID_PREFIX);
-}
-
-/**
- * Smí uživatel měnit objednávku? Demo účty jsou veřejný přístup: skutečné (nedemo)
- * objednávky jen čtou, upravovat smí jen ukázková data ze seedu.
- */
-export function canEditLead(userEmail: string | null | undefined, leadId: string) {
-  return !demoAccountByEmail(userEmail) || isDemoLead(leadId);
-}

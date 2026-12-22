@@ -11,6 +11,7 @@ export function FeedbackWidget() {
   const [message, setMessage] = useState("");
   const [who, setWho] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [error, setError] = useState("");
 
   useEffect(trackErrors, []);
 
@@ -22,7 +23,8 @@ export function FeedbackWidget() {
       await sendFeedback({ kind, message, who });
       setState("sent");
       setMessage("");
-    } catch {
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Odeslání se nepovedlo, zkuste to prosím znovu.");
       setState("error");
     }
   }
@@ -75,7 +77,7 @@ export function FeedbackWidget() {
                 placeholder="Kdo jste? (nepovinné)"
                 className="input text-sm"
               />
-              {state === "error" && <p className="text-sm text-red-700">Odeslání se nepovedlo, zkuste to prosím znovu.</p>}
+              {state === "error" && <p className="text-sm text-red-700">{error}</p>}
               <button disabled={state === "sending"} className="btn-primary w-full py-2.5">
                 {state === "sending" ? "Odesílám…" : "Odeslat"}
               </button>

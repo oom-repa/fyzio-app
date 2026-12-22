@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PRODUCTS, PRODUCT_IDS, formatPrice } from "@/lib/products";
+import { VisitCounter } from "@/components/visit-counter";
 
 const STEPS = [
   { title: "Napíšete, co bolí", text: "Krátký formulář, klidně z mobilu. Zabere dvě minuty." },
@@ -17,6 +18,7 @@ const EXAMPLES = [
 export default function Home() {
   return (
     <>
+      <VisitCounter />
       <section className="mx-auto max-w-5xl px-5 pt-14 pb-16 sm:pt-24">
         <p className="eyebrow">Fyzioterapie bez čekání</p>
         <h1 className="mt-4 max-w-3xl font-serif text-4xl leading-tight tracking-tight sm:text-6xl">
