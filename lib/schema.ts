@@ -1,4 +1,4 @@
-import { boolean, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, date, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { FeedbackKind, Rating } from "./feedback-format";
 import type { PaymentPreference, PhysioStatus } from "./physio-format";
 import type { ProductId, Status, Urgency } from "./products";
@@ -66,3 +66,19 @@ export const physios = pgTable("physios", {
 });
 
 export type Physio = typeof physios.$inferSelect;
+
+export const channelVisits = pgTable(
+  "channel_visits",
+  { day: date("day").notNull(), channel: text("channel").notNull(), visits: integer("visits").notNull().default(0) },
+  (t) => [primaryKey({ columns: [t.day, t.channel] })],
+);
+
+export const channelCosts = pgTable("channel_costs", {
+  channel: text("channel").primaryKey(),
+  cost: integer("cost").notNull(),
+});
+
+export const acquisitionSettings = pgTable("acquisition_settings", {
+  id: boolean("id").primaryKey().default(true),
+  cacLimit: integer("cac_limit"),
+});

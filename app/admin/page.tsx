@@ -2,16 +2,18 @@ import type { Metadata } from "next";
 import { and, desc, eq, type SQL } from "drizzle-orm";
 import { ResetDemoButton } from "@/components/reset-demo-button";
 import { SignOutButton } from "@/components/sign-out-button";
+import { withAcquisition } from "@/lib/acquisition";
+import { loadAcquisition } from "@/lib/acquisition-db";
 import { requireStaff } from "@/lib/auth";
-import { canEditLead, displayName } from "@/lib/demo-account";
+import { displayName } from "@/lib/demo-account";
 import { db } from "@/lib/db";
 import { FEEDBACK_KINDS, RATING_LABELS, ratingEmoji } from "@/lib/feedback-format";
-import { formatPercent, summarize } from "@/lib/metrics";
+import { formatPercent, summarize, type ChannelRow } from "@/lib/metrics";
 import { PAYMENT_PREFERENCES, PAYMENT_PREFERENCE_IDS, PHYSIO_STATUSES, PHYSIO_STATUS_IDS, summarizePhysios } from "@/lib/physio-format";
 import { activePhysioNames, listPhysios } from "@/lib/physios";
-import { PRODUCTS, STATUSES, STATUS_IDS, URGENCIES, type Status } from "@/lib/products";
+import { formatPrice, PRODUCTS, STATUSES, STATUS_IDS, URGENCIES, type Status } from "@/lib/products";
 import { feedback, leads, type Feedback, type Lead, type Physio } from "@/lib/schema";
-import { resetDemo, updateLead, updatePhysio } from "./actions";
+import { resetDemo, saveAcquisition, updateLead, updatePhysio } from "./actions";
 
 export const metadata: Metadata = { title: "Administrace – Fyzio hned" };
 
@@ -25,6 +27,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const mine = physio ? eq(leads.assignedPhysio, physio) : undefined;
   const all = await db().select().from(leads).where(mine).orderBy(desc(leads.createdAt));
   const stats = summarize(all);
+  // Návštěvy a náklady na kanály vidí jen admin.
+  const acquisition = physio ? { visits: {}, costs: {}, cacLimit: null, available: false } : await loadAcquisition();
+  const channels = withAcquisition(stats.channels, acquisition, { total: 0, done: 0 });
 
   const where: SQL[] = mine ? [mine] : [];
   if (stav && STATUS_IDS.includes(stav as Status)) where.push(eq(leads.status, stav as Status));
@@ -96,39 +101,92 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         nepřiplatil/a by)
       </p>
 
-      <section className="card mt-4 overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="text-left text-muted">
-            <tr className="border-b border-line">
-              <th className="px-4 py-3 font-medium">Kanál</th>
-              <th className="px-4 py-3 text-right font-medium">Leadů</th>
-              <th className="px-4 py-3 text-right font-medium">Proběhlo</th>
-              <th className="px-4 py-3 text-right font-medium">Konverze</th>
-            </tr>
-          </thead>
-          <tbody>
-            {stats.channels.map((c) => (
-              <tr key={c.channel} className="border-b border-line last:border-0">
-                <td className="px-4 py-2.5">
-                  <a href={`/admin?kanal=${encodeURIComponent(c.channel)}`} className="font-medium hover:text-accent">
-                    {c.channel}
-                  </a>
-                </td>
-                <td className="px-4 py-2.5 text-right">{c.total}</td>
-                <td className="px-4 py-2.5 text-right">{c.done}</td>
-                <td className="px-4 py-2.5 text-right">{formatPercent(c.total ? c.done / c.total : null)}</td>
-              </tr>
-            ))}
-            {stats.channels.length === 0 && (
-              <tr>
-                <td colSpan={4} className="px-4 py-6 text-center text-muted">
-                  Zatím žádné objednávky.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </section>
+      {physio ? (
+        <PhysioChannels channels={stats.channels} />
+      ) : (
+        <form action={saveAcquisition} className="card mt-4">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-muted">
+                <tr className="border-b border-line">
+                  <th className="px-3 py-3 font-medium">Kanál</th>
+                  <th className="px-3 py-3 text-right font-medium">Návštěv</th>
+                  <th className="px-3 py-3 text-right font-medium">Leadů</th>
+                  <th className="px-3 py-3 text-right font-medium">Návštěva → lead</th>
+                  <th className="px-3 py-3 text-right font-medium">Proběhlo</th>
+                  <th className="px-3 py-3 text-right font-medium">Lead → proběhlo</th>
+                  <th className="px-3 py-3 text-right font-medium">Náklad (Kč)</th>
+                  <th className="px-3 py-3 text-right font-medium">CAC</th>
+                </tr>
+              </thead>
+              <tbody>
+                {channels.map((c) => (
+                  <tr key={c.channel} className="border-b border-line last:border-0">
+                    <td className="px-3 py-2.5">
+                      <a href={`/admin?kanal=${encodeURIComponent(c.channel)}`} className="font-medium hover:text-accent">
+                        {c.channel}
+                      </a>
+                    </td>
+                    <td className="px-3 py-2.5 text-right whitespace-nowrap">{c.visits}</td>
+                    <td className="px-3 py-2.5 text-right whitespace-nowrap">{c.total}</td>
+                    <td className="px-3 py-2.5 text-right whitespace-nowrap">{formatPercent(c.visitConversion)}</td>
+                    <td className="px-3 py-2.5 text-right whitespace-nowrap">{c.done}</td>
+                    <td className="px-3 py-2.5 text-right whitespace-nowrap">{formatPercent(c.total ? c.done / c.total : null)}</td>
+                    <td className="px-3 py-1.5 text-right">
+                      <input
+                        key={c.cost}
+                        name={`cost:${c.channel}`}
+                        inputMode="numeric"
+                        defaultValue={c.cost || ""}
+                        aria-label={`Náklad na kanál ${c.channel} v Kč`}
+                        className="input w-24 px-2 py-1 text-right text-sm"
+                      />
+                    </td>
+                    <td
+                      className={`px-3 py-2.5 text-right font-medium whitespace-nowrap ${
+                        c.underLimit == null ? "" : c.underLimit ? "text-green-700" : "text-red-700"
+                      }`}
+                    >
+                      {c.cac == null ? "–" : formatPrice(c.cac)}
+                      {c.underLimit != null && <span className="block text-xs">{c.underLimit ? "pod hranicí" : "nad hranicí"}</span>}
+                    </td>
+                  </tr>
+                ))}
+                {channels.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-6 text-center text-muted">
+                      Zatím žádné návštěvy ani poptávky.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex flex-wrap items-end gap-3 border-t border-line p-4">
+            <div>
+              <label htmlFor="cacLimit" className="label text-xs">
+                Hranice CAC (Kč)
+              </label>
+              <input
+                key={acquisition.cacLimit}
+                id="cacLimit"
+                name="cacLimit"
+                inputMode="numeric"
+                defaultValue={acquisition.cacLimit ?? ""}
+                className="input w-32 py-2 text-sm"
+              />
+            </div>
+            <button disabled={!acquisition.available} className="btn">
+              Uložit náklady
+            </button>
+            <p className="flex-1 text-xs text-muted">
+              {acquisition.available
+                ? "CAC = náklad na kanál ÷ počet proběhlých. Návštěvy se počítají na úvodní stránce, jednou za návštěvu."
+                : "Tabulky pro návštěvy a náklady na tomhle prostředí zatím nejsou (migrace proběhne při produkčním nasazení)."}
+            </p>
+          </div>
+        </form>
+      )}
 
       <form className="mt-10 flex flex-wrap items-end gap-3">
         <div>
@@ -171,7 +229,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             lead={lead}
             physio={physio}
             physioNames={physioNames}
-            editable={canEditLead(user.email, lead.id)}
             answer={answerByLead.get(lead.id)}
           />
         ))}
@@ -199,7 +256,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </div>
           <ul className="mt-4 space-y-3">
             {physioList.rows.map((p) => (
-              <PhysioCard key={p.id} physio={p} editable={canEditLead(user.email, p.id)} />
+              <PhysioCard key={p.id} physio={p} />
             ))}
             {physioList.available && physioList.rows.length === 0 && (
               <li className="text-sm text-muted">Zatím žádné přihlášky.</li>
@@ -240,6 +297,44 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   );
 }
 
+function PhysioChannels({ channels }: { channels: ChannelRow[] }) {
+  return (
+    <section className="card mt-4 overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead className="text-left text-muted">
+          <tr className="border-b border-line">
+            <th className="px-4 py-3 font-medium">Kanál</th>
+            <th className="px-4 py-3 text-right font-medium">Leadů</th>
+            <th className="px-4 py-3 text-right font-medium">Proběhlo</th>
+            <th className="px-4 py-3 text-right font-medium">Konverze</th>
+          </tr>
+        </thead>
+        <tbody>
+          {channels.map((c) => (
+            <tr key={c.channel} className="border-b border-line last:border-0">
+              <td className="px-4 py-2.5">
+                <a href={`/admin?kanal=${encodeURIComponent(c.channel)}`} className="font-medium hover:text-accent">
+                  {c.channel}
+                </a>
+              </td>
+              <td className="px-4 py-2.5 text-right">{c.total}</td>
+              <td className="px-4 py-2.5 text-right">{c.done}</td>
+              <td className="px-4 py-2.5 text-right">{formatPercent(c.total ? c.done / c.total : null)}</td>
+            </tr>
+          ))}
+          {channels.length === 0 && (
+            <tr>
+              <td colSpan={4} className="px-4 py-6 text-center text-muted">
+                Zatím žádné objednávky.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="card p-4">
@@ -254,17 +349,16 @@ function LeadCard({
   lead,
   physio,
   physioNames,
-  editable,
   answer,
 }: {
   lead: Lead;
   physio: string | null;
   physioNames: string[];
-  editable: boolean;
   answer?: Feedback;
 }) {
   // Přiřazený fyzioterapeut zůstane ve výběru, i když už není aktivní.
   const options = lead.assignedPhysio && !physioNames.includes(lead.assignedPhysio) ? [...physioNames, lead.assignedPhysio] : physioNames;
+  // Výběry mají `key`: po uložení se formulář resetuje a bez něj by ukázaly hodnotu z prvního vykreslení.
   const bought = lead.boughtPackage == null ? "" : lead.boughtPackage ? "ano" : "ne";
 
   return (
@@ -311,7 +405,7 @@ function LeadCard({
         <input type="hidden" name="id" value={lead.id} />
         <div>
           <label className="label text-xs">Stav</label>
-          <select name="status" defaultValue={lead.status} className="input py-2 text-sm">
+          <select key={lead.status} name="status" defaultValue={lead.status} className="input py-2 text-sm">
             {STATUS_IDS.map((s) => (
               <option key={s} value={s}>
                 {STATUSES[s]}
@@ -322,6 +416,7 @@ function LeadCard({
         <div>
           <label className="label text-xs">Fyzioterapeut/ka</label>
           <select
+            key={lead.assignedPhysio ?? ""}
             name="assignedPhysio"
             defaultValue={lead.assignedPhysio ?? ""}
             disabled={physio != null}
@@ -346,14 +441,14 @@ function LeadCard({
         </div>
         <div>
           <label className="label text-xs">Koupil balíček?</label>
-          <select name="boughtPackage" defaultValue={bought} className="input py-2 text-sm">
+          <select key={bought} name="boughtPackage" defaultValue={bought} className="input py-2 text-sm">
             <option value="">Nevyplněno</option>
             <option value="ano">Ano</option>
             <option value="ne">Ne</option>
           </select>
         </div>
         <div className="flex items-end">
-          <button disabled={!editable} title={editable ? undefined : "Demo účet skutečné objednávky jen čte"} className="btn-primary w-full py-2.5">
+          <button className="btn-primary w-full py-2.5">
             Uložit
           </button>
         </div>
@@ -366,7 +461,7 @@ function LeadCard({
   );
 }
 
-function PhysioCard({ physio, editable }: { physio: Physio; editable: boolean }) {
+function PhysioCard({ physio }: { physio: Physio }) {
   return (
     <li className="card p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -392,7 +487,7 @@ function PhysioCard({ physio, editable }: { physio: Physio; editable: boolean })
         <input type="hidden" name="id" value={physio.id} />
         <div>
           <label className="label text-xs">Stav</label>
-          <select name="status" defaultValue={physio.status} className="input py-2 text-sm">
+          <select key={physio.status} name="status" defaultValue={physio.status} className="input py-2 text-sm">
             {PHYSIO_STATUS_IDS.map((s) => (
               <option key={s} value={s}>
                 {PHYSIO_STATUSES[s]}
@@ -405,7 +500,7 @@ function PhysioCard({ physio, editable }: { physio: Physio; editable: boolean })
           <input name="note" defaultValue={physio.note ?? ""} className="input py-2 text-sm" />
         </div>
         <div className="flex items-end">
-          <button disabled={!editable} title={editable ? undefined : "Demo účet skutečné přihlášky jen čte"} className="btn-primary w-full py-2.5">
+          <button className="btn-primary w-full py-2.5">
             Uložit
           </button>
         </div>

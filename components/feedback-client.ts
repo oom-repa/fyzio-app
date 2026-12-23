@@ -33,5 +33,5 @@ export async function sendFeedback(data: { kind: string; message?: string; who?:
       lastError,
     }),
   });
-  if (!res.ok) throw new Error(`Odeslání selhalo (${res.status})`);
+  if (!res.ok) throw new Error(res.status === 429 ? ((await res.json().catch(() => null)) as { error?: string } | null)?.error : "Odeslání se nepovedlo, zkuste to prosím znovu.");
 }

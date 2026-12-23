@@ -4,24 +4,24 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { parseAmount } from "@/lib/acquisition";
 import { requireAdmin, requireStaff } from "@/lib/auth";
 import { db, pool } from "@/lib/db";
+import { resetDemoAcquisition } from "@/lib/acquisition-demo";
 import { resetDemoAccounts, resetDemoData } from "@/lib/demo-reset";
-import { canEditLead } from "@/lib/demo-account";
 import { PHYSIO_STATUS_IDS, type PhysioStatus } from "@/lib/physio-format";
 import { activePhysioNames } from "@/lib/physios";
 import { STATUS_IDS, type Status } from "@/lib/products";
-import { leads, physios } from "@/lib/schema";
+import { acquisitionSettings, channelCosts, leads, physios } from "@/lib/schema";
 
 /**
  * Úprava leadu: stav, fyzioterapeut, poznámka, spokojenost, koupil balíček.
  * Fyzioterapeut upravuje jen své objednávky a přiřazení měnit nemůže.
- * Demo účty (veřejný přístup) smí měnit jen ukázkové objednávky ze seedu, skutečné jen čtou.
+ * Demo účty upravují i objednávky z formuláře, ať jde předvést celý průchod; přegenerování je smaže.
  */
 export async function updateLead(form: FormData) {
-  const { user, physio } = await requireStaff();
+  const { physio } = await requireStaff();
   const id = String(form.get("id"));
-  if (!canEditLead(user.email, id)) throw new Error("Demo účet nemůže měnit skutečné objednávky");
 
   const status = String(form.get("status")) as Status;
   if (!STATUS_IDS.includes(status)) throw new Error("Neznámý stav");
@@ -47,9 +47,8 @@ export async function updateLead(form: FormData) {
 
 /** Přihláška fyzioterapeuta: stav (nová / aktivní / odmítnuto) a poznámka. Jen admin. */
 export async function updatePhysio(form: FormData) {
-  const user = await requireAdmin();
+  await requireAdmin();
   const id = String(form.get("id"));
-  if (!canEditLead(user.email, id)) throw new Error("Demo účet nemůže měnit skutečné přihlášky");
 
   const status = String(form.get("status")) as PhysioStatus;
   if (!PHYSIO_STATUS_IDS.includes(status)) throw new Error("Neznámý stav");
@@ -59,6 +58,23 @@ export async function updatePhysio(form: FormData) {
     .set({ status, note: String(form.get("note") ?? "").trim() || null })
     .where(eq(physios.id, id));
 
+  revalidatePath("/admin");
+}
+
+/** Náklady na kanály a hranice CAC z administrace; prázdné pole = údaj se smaže. */
+export async function saveAcquisition(form: FormData) {
+  await requireAdmin();
+  const cacLimit = parseAmount(form.get("cacLimit"));
+  await db().transaction(async (tx) => {
+    await tx.insert(acquisitionSettings).values({ cacLimit }).onConflictDoUpdate({ target: acquisitionSettings.id, set: { cacLimit } });
+    for (const [key, value] of form.entries()) {
+      if (!key.startsWith("cost:")) continue;
+      const channel = key.slice(5, 69);
+      const cost = parseAmount(value);
+      if (cost) await tx.insert(channelCosts).values({ channel, cost }).onConflictDoUpdate({ target: channelCosts.channel, set: { cost } });
+      else await tx.delete(channelCosts).where(eq(channelCosts.channel, channel));
+    }
+  });
   revalidatePath("/admin");
 }
 
@@ -73,6 +89,7 @@ export async function resetDemo() {
   try {
     const query = (sql: string, params?: unknown[]) => client.query(sql, params);
     const { skipped } = await resetDemoData(query);
+    await resetDemoAcquisition(query);
     if (skipped.length) problems.push(`chybí tabulky ${skipped.join(", ")} (migrace)`);
     const h = await headers();
     const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";

@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
+import { currentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
 import { saveFeedback } from "@/lib/feedback";
 import { AFTER_ORDER_QUESTION, clean, FEEDBACK_KINDS, type FeedbackKind } from "@/lib/feedback-format";
+import { takeFeedbackSlot } from "@/lib/feedback-limit";
 
 /** Zpětná vazba z panelu i z otázky po odeslání objednávky. Veřejné, ukládá server. */
 export async function POST(request: Request) {
@@ -11,6 +14,10 @@ export async function POST(request: Request) {
   const rating = body.rating === "nahoru" || body.rating === "dolu" ? body.rating : null;
   const message = clean(body.message);
   if (!message && !rating) return NextResponse.json({ error: "Prázdná zpětná vazba" }, { status: 400 });
+
+  const user = await currentUser().catch(() => null);
+  const limited = await takeFeedbackSlot(db(), request.headers, user?.id);
+  if (limited) return NextResponse.json({ ok: false, error: limited }, { status: 429 });
 
   await saveFeedback({
     kind,
